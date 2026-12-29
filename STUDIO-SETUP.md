@@ -75,10 +75,13 @@ names, dates and decisions for counts, activity and upcoming bookings.
   Firestore holds invoice data, payment records and templates. Exports downloaded to your
   device or added to messages are subject to your device and mail storage settings.
 - Use Email template to insert fields like `{{client}}`, `{{number}}`, `{{total}}`,
-  `{{paid}}`, `{{balance}}` and `{{due}}`. Check the preview before sharing. File sharing varies by device,
-  so check the recipient, subject, message and attachment in your email app.
-  Open the .eml draft in a compatible mail app, or download the PDF and attach it
-  manually if needed. The website never sends mail on your behalf for invoices.
+  `{{paid}}`, `{{balance}}` and `{{due}}`.
+  **Copy address & share PDF** copies the client’s email address before opening
+  the share sheet. Choose a mail app and paste the address into **To**. Check the
+  message and PDF because some apps only accept the file.
+  **Open pre-filled email** fills the recipient, subject and message. Download
+  and attach the PDF manually. A compatible mail app can also open the .eml
+  draft with both the recipient and attachment. Review before sending.
   Choose **Mark as sent** in the editor or the draft’s three-dot menu in
   Invoice history. Confirming locks the invoice against edits without sending mail.
 

@@ -49,7 +49,9 @@
 #tokens button { font: 13px monospace; }
 #tokens button:hover, .attachment:hover { background: #dce2cf; }
 .attachment, #copy-mail, #email-submit, #mail-options { margin-top: 16px; }
-#mail-options details { margin-top: 16px; }
+#mailto { display: block; margin-top: 14px; }
+#email-note { margin-bottom: 0; }
+#email-note[data-error=true] { color: #923b26; }
 @media (max-width: 850px) {
   #billing .inv-record { grid-template-columns: 1fr auto; gap: 5px; }
   .inv-record > span:nth-child(2) { grid-row: 1; grid-column: 1 / -1; }
@@ -65,6 +67,7 @@
   #billing .inv-actions { justify-content: start; }
   #billing .inv-actions .button, #email-submit { width: 100%; }
   #draft-tip { text-align: left; }
+  #email-form textarea { height: 10rem; }
   #billing input:not([type=date]), #billing textarea, #billing select { font-size: 16px; }
   #billing .title h1 { font-size: 35px; }
 }

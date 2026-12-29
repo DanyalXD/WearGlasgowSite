@@ -1,3 +1,4 @@
+import { invoiceMailto, shareInvoice } from "./invoice-mail.js?v=1";
 import { today } from "./overview.js?v=1";
 import { confirmAction } from "./confirmation.js?v=1";
 
@@ -42,7 +43,7 @@ export function setupInvoices({ request, run, say, overview }) {
   const field = key => form.elements.namedItem(key);
   const { subject, text } = mail.elements;
   let rows = [], current, dirty = false, mailDirty = false, templateMode = false;
-  let target = text, attachment = null, loadedAt = 0;
+  let target = text, attachment = null, loadedAt = 0, shareOnly = false;
   const services = new Map();
   const options = $("invoice-options");
   const reference = (row = current) => ({ id: row.id, version: row.version });
@@ -366,6 +367,15 @@ export function setupInvoices({ request, run, say, overview }) {
   $("mark-sent").onclick = () => markSent(current);
   const message = () => ({ subject: subject.value, text: text.value });
   const canShare = () => Boolean(attachment && navigator.share && navigator.canShare?.({files: [attachment]}));
+  function setDeliveryAction(share) {
+    shareOnly = false;
+    $("email-note").dataset.error = "false";
+    $("email-note").textContent = share ?
+      "Choose Gmail or your mail app, then paste the copied address into To. Check the message and PDF before sending." :
+      "Open the draft in a compatible mail app such as Outlook or Thunderbird. It includes the recipient, message and PDF.";
+    $("download-draft").hidden = !share;
+    $("email-submit").textContent = share ? "Copy address & share PDF" : "Download email draft (.eml)";
+  }
   function showEmail(data, isTemplate) {
     templateMode = isTemplate;
     mailDirty = false;
@@ -373,19 +383,16 @@ export function setupInvoices({ request, run, say, overview }) {
     $("email-title").textContent = isTemplate ? "Email template" : "Email " + current.number;
     $("email-details").hidden = $("mail-options").hidden = $("copy-mail").hidden = isTemplate;
     $("email-help").hidden = !isTemplate;
+    $("email-note").hidden = isTemplate;
+    $("email-submit").disabled = false;
     subject.value = data.subject;
     text.value = data.text;
     $("email-submit").textContent = "Save template";
     if (!isTemplate) {
       attachment = file(data.pdf, current.number + ".pdf", "application/pdf");
       $("email-to").textContent = "To " + current.email;
-      $("attachment").textContent = "↓  " + attachment.name + "  ·  " + money(current.total);
-      const share = canShare();
-      $("email-note").textContent = share ?
-        "Copy the address, then choose your email app in the share sheet. Check the recipient, subject, message and PDF before sending. Some apps only accept the attachment." :
-        "Open the downloaded draft in a compatible mail app, such as Outlook or Thunderbird. It includes the recipient, message and PDF. Check the sending account before sending.";
-      $("download-draft").hidden = !share;
-      $("email-submit").textContent = share ? "Share PDF with email app" : "Download email draft (.eml)";
+      $("attachment").textContent = "↓ Download " + attachment.name + "  ·  " + money(current.total);
+      setDeliveryAction(canShare());
     }
     view("invoice-email");
   }
@@ -421,8 +428,7 @@ export function setupInvoices({ request, run, say, overview }) {
   $("download-draft").onclick = draft;
   $("mailto").onclick = () => {
     if (!mail.reportValidity()) return;
-    location.href = "mailto:" + encodeURIComponent(current.email) + "?subject=" +
-      encodeURIComponent(subject.value) + "&body=" + encodeURIComponent(text.value);
+    location.href = invoiceMailto(current.email, subject.value, text.value);
   };
   for (const [id, value] of [["to", () => current.email], ["subject", () => subject.value], ["body", () => text.value]]) {
     $("copy-" + id).onclick = async () => {
@@ -438,12 +444,31 @@ export function setupInvoices({ request, run, say, overview }) {
       view("invoice-list");
     }, "Your email template is saved.");
     if (!canShare()) return draft();
+    const submit = $("email-submit"), note = $("email-note");
+    if (submit.disabled) return;
+    const pdf = attachment;
+    const isCurrent = () => pdf === attachment && !$("billing").hidden && !$("invoice-email").hidden && !templateMode;
+    submit.disabled = true;
     try {
-      // Must run during the tap. The PDF was prepared when the editor opened.
-      await navigator.share({ title: subject.value, text: text.value, files: [attachment] });
-      mailDirty = false;
-    } catch (err) {
-      if (err.name !== "AbortError") say("Sharing is unavailable. Download the email draft below instead.", true);
+      const outcome = await shareInvoice(navigator, { email: current.email, ...message(), attachment: pdf },
+        !shareOnly, isCurrent);
+      if (!isCurrent()) return;
+      if (outcome === "shared") mailDirty = false;
+      if (shareOnly) setDeliveryAction(true);
+      if (outcome === "copy-failed" || outcome === "tap-again") {
+        shareOnly = true;
+        submit.textContent = "Share PDF";
+        note.dataset.error = String(outcome === "copy-failed");
+        note.textContent = outcome === "copy-failed"
+          ? "Couldn’t copy the address. Enter it manually in your mail app or use Open pre-filled email above."
+          : "Address copied. Tap Share PDF, then paste the address into To.";
+      }
+    } catch {
+      if (!isCurrent()) return;
+      note.dataset.error = "true";
+      note.textContent = "Sharing is unavailable. Use Open pre-filled email above or download the email draft below.";
+    } finally {
+      if (pdf === attachment) submit.disabled = false;
     }
   };
   // Switching panels keeps a draft intact. Reload only when the list is visible.

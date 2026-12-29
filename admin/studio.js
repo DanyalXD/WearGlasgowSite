@@ -268,7 +268,7 @@ function sectionData(name) {
     if (key === "enquiries") return inbox();
     if (key === "invoices") {
       const [module, data] = await Promise.all([
-        import("./invoices.js?v=7"), request("list", {}, "studioInvoices")
+        import("./invoices.js?v=8"), request("list", {}, "studioInvoices")
       ]);
       if (active !== session) return;
       invoices ??= module.setupInvoices({ request, run, say, overview });
