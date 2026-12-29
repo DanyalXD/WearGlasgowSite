@@ -105,7 +105,9 @@ h1 { font-size: clamp(50px, 5.05vw, 108px); margin: 32px auto; }
 
 /* Services */
 .services h2 {
-  text-shadow: 0 0 .09em #fffc, 0 0 .22em #fff9;
+  font-weight: 525;
+  line-height: 1.16;
+  letter-spacing: -.03em;
   color: #000;
   position: relative;
   isolation: isolate;
@@ -121,6 +123,7 @@ h1 { font-size: clamp(50px, 5.05vw, 108px); margin: 32px auto; }
   inset: 0 0 -52px;
   pointer-events: none;
   background:
+    radial-gradient(ellipse 8em 2.7em at 50% calc(50% - 26px), white 60%, transparent 100%),
     linear-gradient(to top, white, transparent 52px),
     url("../images/studio-wall.webp") center top / clamp(432px, 57.6vw, 816px) auto repeat;
   opacity: .32;
@@ -197,7 +200,7 @@ fieldset:disabled button { cursor: not-allowed; }
   h1 { font-size: 8.55vw; margin: 24px 0; line-height: 1.16; }
   .gallery-controls { bottom: 18px; }
   .counter { margin-right: auto; }
-  .services h2 { min-height: 390px; font-size: clamp(29px, 7.5vw, 38px); }
+  .services h2 { min-height: 390px; font-size: clamp(32px, 8.7vw, 38px); }
   .service-grid, .about .wrap { grid-template-columns: 1fr; gap: 32px; }
   .service-grid img, .about img { aspect-ratio: 1.2; }
   .service-grid p { margin-top: 12px; max-width: none; }
