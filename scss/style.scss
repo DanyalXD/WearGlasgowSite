@@ -103,32 +103,8 @@ h1 { font-size: clamp(50px, 5.05vw, 108px); margin: 32px auto; }
 .track::before { content: ""; display: block; height: 100%; width: 33.333%; background: white; transform: translateX(var(--position, 0%)); transition: transform .25s; }
 
 
-/* Fabric samples around the section heading */
-.section-heading { position: relative; display: grid; place-items: center; min-height: clamp(460px, 45vw, 770px); text-align: center; }
-.swatches { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.swatches i {
-  position: absolute;
-  width: clamp(70px, 7.6vw, 155px);
-  aspect-ratio: 1.24;
-  transform: translate(-50%, -50%) rotate(var(--angle));
-  background:
-    repeating-linear-gradient(0deg, #fff3 0 1px, #0001 1px 2px, transparent 2px 3px),
-    repeating-linear-gradient(90deg, #fff4 0 1px, #0001 1px 2px),
-    var(--fabric);
-  mask: linear-gradient(#000 0 0) center / calc(100% - 6px) calc(100% - 6px) no-repeat,
-        conic-gradient(from 45deg, black 25%, transparent 0 50%, black 0 75%, transparent 0) 0 0 / 6px 6px;
-}
-.swatches i:nth-child(1) { left: 3%; top: 41%; --angle: -21deg; --fabric: #c9aa98; }
-.swatches i:nth-child(2) { left: 18%; top: 25%; --angle: 26deg; --fabric: #babbac; }
-.swatches i:nth-child(3) { left: 25%; top: 57%; --angle: -13deg; --fabric: #778ba0; }
-.swatches i:nth-child(4) { left: 11%; top: 76%; --angle: 17deg; --fabric: #dfd6bc; }
-.swatches i:nth-child(5) { left: 37%; top: 80%; --angle: 30deg; --fabric: #e0b99d; }
-.swatches i:nth-child(6) { left: 60%; top: 22%; --angle: -12deg; --fabric: #e0cfaa; }
-.swatches i:nth-child(7) { left: 76%; top: 47%; --angle: 20deg; --fabric: #a8bcb4; }
-.swatches i:nth-child(8) { left: 90%; top: 21%; --angle: -24deg; --fabric: #999096; }
-.swatches i:nth-child(9) { left: 82%; top: 78%; --angle: -30deg; --fabric: #b98b72; }
-.swatches i:nth-child(10) { left: 98%; top: 59%; --angle: 12deg; --fabric: #d0c2ae; }
-
+/* Services */
+.services h2 { padding: var(--spacing) var(--gutter) calc(var(--spacing) * .55); text-align: center; }
 .service-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5vw; }
 .service-grid article { display: grid; grid-template-rows: auto 1fr; }
 .service-grid img, .service-grid h3 { grid-area: 1 / 1; border-radius: 22px; }
@@ -174,8 +150,6 @@ fieldset:disabled button { cursor: not-allowed; }
   nav { gap: 18px; }
   .hero { min-height: clamp(600px, 90svh, 105vw); }
   .hero-media img, .hero-media img:nth-child(2) { width: 144%; object-position: 28% center; }
-  .swatches i:nth-child(3) { left: 16%; }
-  .swatches i:nth-child(7) { left: 84%; }
   .service-grid img, .about img { aspect-ratio: .76; }
   .service-grid p { font-size: 15px; }
 }
@@ -203,16 +177,7 @@ fieldset:disabled button { cursor: not-allowed; }
   h1 { font-size: 8.55vw; margin: 24px 0; line-height: 1.16; }
   .gallery-controls { bottom: 18px; }
   .counter { margin-right: auto; }
-  .section-heading { min-height: 390px; }
-  .section-heading h2 { font-size: clamp(29px, 7.5vw, 38px); }
-  .swatches i { width: 14vw; }
-  .swatches i:nth-child(1) { left: 6%; top: 32%; }
-  .swatches i:nth-child(2) { left: 30%; top: 20%; }
-  .swatches i:nth-child(3) { left: 14%; top: 76%; }
-  .swatches i:nth-child(4), .swatches i:nth-child(7), .swatches i:nth-child(10) { display: none; }
-  .swatches i:nth-child(5) { left: 50%; top: 80%; }
-  .swatches i:nth-child(6) { top: 25%; }
-  .swatches i:nth-child(9) { left: 89%; top: 71%; }
+  .services h2 { font-size: clamp(29px, 7.5vw, 38px); }
   .service-grid, .about .wrap { grid-template-columns: 1fr; gap: 32px; }
   .service-grid img, .about img { aspect-ratio: 1.2; }
   .service-grid p { margin-top: 12px; max-width: none; }
@@ -226,14 +191,6 @@ fieldset:disabled button { cursor: not-allowed; }
 @media (prefers-reduced-motion: no-preference) {
   .hero-media img { animation: settle 1s ease-out; transform-origin: 50% 35%; }
   @keyframes settle { from { transform: scale(1.035); } }
-  @supports (animation-timeline: view()) {
-    .swatches i { animation: drift linear both; animation-timeline: view(); }
-    .swatches i:nth-child(even) { animation-direction: reverse; }
-    @keyframes drift {
-      from { translate: 0 -18%; rotate: -8deg; }
-      to { translate: 0 18%; rotate: 8deg; }
-    }
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
