@@ -1,5 +1,6 @@
 ﻿"use strict";
 const nodemailer = require("nodemailer");
+const { emailSubject } = require("./contact");
 function privateError(code) {
   const error = new Error("Google email delivery could not complete.");
   error.code = code;
@@ -24,7 +25,7 @@ async function sendEnquiryEmail({ mailbox, oauthJson, enquiry, text }, fetchImpl
     const composer = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: "windows" });
     const message = await composer.sendMail({ from: { name: "Wear Glasgow website", address: mailbox },
       to: mailbox, replyTo: { name: enquiry.name, address: enquiry.email },
-      subject: "New Wear Glasgow website enquiry", text,
+      subject: emailSubject(enquiry), text,
       messageId: `<website-enquiry-${enquiry.requestId}@wearglasgow.co.uk>`,
       disableFileAccess: true, disableUrlAccess: true });
     const response = await fetchImpl("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {

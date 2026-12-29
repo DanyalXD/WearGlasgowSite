@@ -114,3 +114,12 @@ test("dated enquiries require published availability and retries survive later c
   assert.equal((await h.submit(dated)).statusCode, 202);
   assert.equal((await h.submit({ ...dated, requestId: valid.requestId.slice(0,-1)+"9" })).statusCode, 409);
 });
+test("a calendar request keeps a single notification across form and trigger retries", async () => {
+  const h = harness();
+  const preferredDate = require("./availability").dates()[5];
+  h.rows.set("websiteStudio/schedule", {published:true,overrides:{[preferredDate]:"available"}});
+  for (let i=0;i<2;i++) assert.equal((await h.submit({...valid,preferredDate})).statusCode,202);
+  await h.deliver();
+  await h.deliver();
+  assert.equal(h.mail.length,1);
+});

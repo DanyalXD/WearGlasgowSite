@@ -207,14 +207,23 @@ async function start() {
   await sdk.setPersistence(auth, sdk.browserSessionPersistence);
   if (googleClientId) enableGoogle();
   const login = $("login"), button = login.querySelector("button");
+  const provider = new sdk.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
   button.disabled = false;
   login.onsubmit = async e => {
     e.preventDefault();
     button.disabled = true;
     try {
-      await sdk.signInWithEmailAndPassword(auth, field(login,"email").value.trim(), field(login,"password").value);
-    } catch { say("Unable to sign in. Check your details and try again.", true); }
-    finally { field(login,"password").value = ""; button.disabled = false; }
+      await sdk.signInWithPopup(auth, provider);
+    } catch (error) {
+      const messages = {
+        "auth/popup-blocked": "Allow pop-ups for this site, then try again.",
+        "auth/popup-closed-by-user": "Sign-in cancelled.",
+        "auth/unauthorized-domain": "Open the studio diary at wearglasgow.co.uk to sign in.",
+        "auth/account-exists-with-different-credential": "Your account needs to be linked to Google. Contact the studio administrator."
+      };
+      say(messages[error.code] || "Unable to sign in with Google. Please try again.", true);
+    } finally { button.disabled = false; }
   };
   $("logout").onclick = () => sdk.signOut(auth);
   sdk.onAuthStateChanged(auth, user => {

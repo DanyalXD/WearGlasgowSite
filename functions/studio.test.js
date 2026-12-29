@@ -49,14 +49,28 @@ test("Firebase sign-in alone or a booking admin record cannot grant studio acces
   const {db,rows} = fakeDB();
   const auth = { verifyIdToken: async (token, revoked) => {
     if (!revoked || token !== "user") throw Error();
-    return {uid:"test",admin:true};
+    return {uid:"test",admin:true,email:"Studio@example.com",email_verified:true,firebase:{sign_in_provider:"google.com"}};
   }};
   rows.set("admins/test",{active:true});
   await assert.rejects(authorise(db,auth,""),{status:401});
   await assert.rejects(authorise(db,auth,"Bearer invalid"),{status:401});
   await assert.rejects(authorise(db,auth,"Bearer user"),{status:403});
-  rows.set("websiteStudioAdmins/test",{active:true});
+  rows.set("websiteStudioAdmins/test",{active:true,email:"studio@example.com"});
   assert.equal(await authorise(db,auth,"Bearer user"),"test");
+});
+test("studio authorisation requires a verified Google identity and an active UID and email pair", async () => {
+  const {db,rows} = fakeDB();
+  const user = { uid: "studio", email: "team@example.com", email_verified: true,
+    firebase: { sign_in_provider: "google.com" } };
+  const check = overrides => authorise(db, {verifyIdToken: async () => ({...user, ...overrides})}, "Bearer mock");
+  rows.set("websiteStudioAdmins/studio",{active:true,email:user.email});
+  assert.equal(await check({}),"studio");
+  for (const change of [{uid:"unknown"}, {email:"other@example.com"}, {email_verified:false},
+    {email:undefined}, {firebase:{sign_in_provider:"password"}}, {firebase:undefined}]) {
+    await assert.rejects(check(change),{status:403});
+  }
+  rows.set("websiteStudioAdmins/studio",{active:false,email:user.email});
+  await assert.rejects(check({}),{status:403});
 });
 test("admin validates hours and ranges, closes approved dates and prevents another approval",async()=>{
   const {db,rows}=fakeDB();

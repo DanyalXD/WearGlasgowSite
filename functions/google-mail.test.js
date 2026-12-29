@@ -41,3 +41,23 @@ test("network errors do not expose request headers or credentials", async () => 
   await assert.rejects(sendEnquiryEmail(options, async () => { throw new Error("private access token in network error"); }),
     { code: "mail-network", message: "Google email delivery could not complete." });
 });
+test("calendar requests and general enquiries go to the same mailbox with distinct subjects", async () => {
+  const { emailText } = require("./contact");
+  const subjects = [];
+  for (const preferredDate of [undefined, "2027-01-11"]) {
+    const enquiry = { ...options.enquiry, preferredDate, message: "Sample collection" };
+    const sent = [];
+    await sendEnquiryEmail({ ...options, enquiry, text: emailText(enquiry) }, async (url, req) => {
+      if (url.endsWith("/token")) return { ok: true, json: async () => ({access_token:"token"}) };
+      sent.push(Buffer.from(JSON.parse(req.body).raw,"base64url").toString());
+      return { ok:true, json: async () => ({id:"mail-id"}) };
+    });
+    assert.equal(sent.length,1);
+    assert.match(sent[0],/^To: private-recipient@example.com\r?$/m);
+    assert.match(sent[0],/^Reply-To: Visitor <visitor@example.com>/m);
+    assert.match(sent[0],/Sample collection/);
+    assert.doesNotMatch(sent[0],/^(Cc|Bcc):/im);
+    subjects.push(sent[0].match(/^Subject: (.+)/m)[1]);
+  }
+  assert.deepEqual(subjects,["New Wear Glasgow website enquiry","Wear Glasgow calendar request - 11 Jan 2027"]);
+});

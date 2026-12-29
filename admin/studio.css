@@ -9,9 +9,11 @@ h1 { font-size: clamp(38px, 5vw, 68px); margin: 0; }
 h2 { font-size: clamp(28px, 3vw, 36px); }
 .panels { display: grid; grid-template-columns: 1fr 1.05fr; gap: 22px; }
 .card { padding: clamp(20px, 3vw, 36px); border-radius: 22px; background: white; min-width: 0; }
-.login { width: min(100%, 420px); margin: 10vh auto; }
-.login h1 { font-size: 40px; }
-.login button { width: 100%; margin-top: 24px; }
+.login { width: min(100%, 420px); margin: 10vh auto; text-align: center; }
+.login h1 { font-size: 40px; margin-bottom: 14px; }
+.login p { color: var(--muted); max-width: 34ch; margin-inline: auto; }
+.login .button { width: 100%; margin-top: 24px; background: white; color: #1f1f1f; border-color: #747775; }
+.login .button:hover { background: #f8f8f8; }
 label, #settings fieldset { display: block; margin-top: 16px; font-weight: 500; min-width: 0; }
 input, select { background: white; padding: 9px; border: 1px solid #cccac1; border-radius: 9px; min-width: 0; font: inherit; color: inherit; }
 input:not([type=checkbox]), label select { display: block; margin-top: 6px; width: 100%; }

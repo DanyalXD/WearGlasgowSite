@@ -15,8 +15,11 @@ async function authorise(db, auth, header) {
   let user;
   try { user = await auth.verifyIdToken(token, true); }
   catch { throw new ContactError(401, "Please sign in again."); }
-  const admin = await db.collection("websiteStudioAdmins").doc(user.uid).get();
-  requireValue(admin.data()?.active === true, "This account does not have studio access.", 403);
+  const denied = "This account does not have studio access.";
+  requireValue(user.firebase?.sign_in_provider === "google.com" && user.email_verified === true &&
+    typeof user.email === "string" && user.email.length > 0, denied, 403);
+  const admin = (await db.collection("websiteStudioAdmins").doc(user.uid).get()).data();
+  requireValue(admin?.active === true && admin.email === user.email.toLowerCase(), denied, 403);
   return user.uid;
 }
 function adminHandler(db, auth, origins, action) {

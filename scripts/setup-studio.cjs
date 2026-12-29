@@ -12,25 +12,30 @@ async function resolveUsers(auth, emails) {
         !user.uid || user.uid.includes("/")) {
       throw new Error("Each requested account must be active and have a verified matching address.");
     }
-    users.push(user.uid);
+    users.push({ uid: user.uid, email });
   }
   return users;
 }
 
-async function initialise(db, uids, apply) {
+async function initialise(db, users, apply) {
   const schedule = db.collection("websiteStudio").doc("schedule");
-  const admins = uids.map(uid => db.collection("websiteStudioAdmins").doc(uid));
+  const admins = users.map(({uid}) => db.collection("websiteStudioAdmins").doc(uid));
   return db.runTransaction(async tx => {
     const [diary, ...accounts] = await tx.getAll(schedule, ...admins);
     if (accounts.some(a => a.exists && a.data().active !== true)) {
       throw new Error("Existing inactive studio access requires separate review.");
+    }
+    if (accounts.some((a, i) => a.exists && a.data().email !== users[i].email)) {
+      throw new Error("Studio email mismatch. Review the existing UID before changing access.");
     }
     const missing = accounts.filter(a => !a.exists);
     if (apply) {
       if (!diary.exists) tx.create(schedule, {
         published: false, settings: defaults, overrides: {}, reserved: {}, connected: false
       });
-      for (const user of missing) tx.create(user.ref, { active: true });
+      accounts.forEach((account, i) => {
+        if (!account.exists) tx.create(account.ref, { active: true, email: users[i].email });
+      });
     }
     return { newSchedule: !diary.exists, newAdmins: missing.length, applied: apply };
   });
@@ -50,11 +55,11 @@ async function main(args) {
   const { getFirestore } = functionsRequire("firebase-admin/firestore");
   const app = initializeApp({ projectId: "wearglasgow" });
   try {
-    const uids = await resolveUsers(getAuth(app), emails);
+    const users = await resolveUsers(getAuth(app), emails);
     const db = getFirestore(app);
-    const result = await initialise(db, uids, apply);
+    const result = await initialise(db, users, apply);
     if (apply) {
-      const check = await initialise(db, uids, false);
+      const check = await initialise(db, users, false);
       if (check.newAdmins || check.newSchedule) throw new Error("Verification failed.");
     }
     console.log("wearglasgow", apply ? "Verified" : "Dry run", result);
