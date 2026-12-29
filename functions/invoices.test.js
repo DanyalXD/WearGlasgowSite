@@ -90,6 +90,14 @@ test("draft updates preserve numbering, stale writes and edits of sent invoices 
   await invoiceAction(db, {id:first.id, version:2, action:"markSent"}, "bob");
   await assert.rejects(invoiceAction(db, {...update, version:3}, "alice"), {status:409});
 });
+function checkPdf(base64) {
+  const data = Buffer.from(base64, "base64");
+  assert.equal(data.subarray(0, 5).toString(), "%PDF-");
+  const end = /startxref\s+(\d+)\s+%%EOF\s*$/.exec(data.subarray(-100).toString("latin1"));
+  assert.ok(end, "PDF must end with a complete trailer");
+  assert.equal(data.subarray(Number(end[1]), Number(end[1]) + 4).toString(), "xref");
+}
+
 test("on-demand PDF and unsent MIME draft never persist attachments or send mail", async () => {
   const db = database();
   const { id, version } = await save(db);
@@ -99,8 +107,8 @@ test("on-demand PDF and unsent MIME draft never persist attachments or send mail
   assert.match(subject, /WG-0001/);
   assert.match(text, /Léa Example/);
   assert.match(text, /£33.83/);
-  for (const b64 of [pdf,(await action("pdf")).pdf])
-    assert.equal(Buffer.from(b64,"base64").subarray(0,5).toString(), "%PDF-");
+  checkPdf(pdf);
+  checkPdf((await action("pdf")).pdf);
   const {draft} = await action("draft", {message:{subject:"Review please",text:"Just for you."}, to:"other@example.com"});
   const mime = Buffer.from(draft,"base64").toString();
   assert.match(mime, /^X-Unsent: 1\r?$/mi);
@@ -109,7 +117,8 @@ test("on-demand PDF and unsent MIME draft never persist attachments or send mail
   assert.match(mime, /Just for you\./);
   assert.match(mime, /Content-Type: application\/pdf/);
   assert.match(mime, /filename=WG-0001.pdf/);
-  assert.match(mime, /JVBERi0/);
+  const attachment = mime.split(/Content-Type: application\/pdf/i)[1].split(/\r?\n\r?\n/)[1];
+  checkPdf(attachment.split(/\r?\n--/)[0]);
   assert.doesNotMatch(mime, /other@example.com/);
   await assert.rejects(action("send"));
   assert.equal(JSON.stringify([...db.rows]),before);

@@ -1,3 +1,4 @@
+import { invoiceFile, pdfShare, mailLink } from "./invoice-attachment.js";
 const $ = id => document.getElementById(id);
 const currency = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
 const money = value => currency.format(value / 100);
@@ -15,14 +16,13 @@ function dueDate(issued) {
   date.setUTCDate(date.getUTCDate() + 14);
   return date.toISOString().slice(0, 10);
 }
-function file(base64, name, type) {
-  return new File([Uint8Array.from(atob(base64), c => c.charCodeAt(0))], name, {type});
-}
 function downloadFile(blob) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = blob.name;
+  document.body.append(link);
   link.click();
+  link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
 
@@ -56,7 +56,7 @@ export function setupInvoices({ request, run, say }) {
     form.reset();
     mail.reset();
     clearFilters();
-    for (const id of ["invoice-rows", "invoice-items", "services", "email-to", "attachment", "invoice-title",
+    for (const id of ["invoice-rows", "invoice-items", "services", "email-to", "mail-step", "email-note", "invoice-title",
       "invoice-status","inv-total","inv-tax","inv-net","email-title"]) $(id).replaceChildren();
     $("past-client").length = 1;
     view("diary");
@@ -238,7 +238,7 @@ export function setupInvoices({ request, run, say }) {
       await save();
       if (action === "invoice-pdf") {
         const { pdf } = await api("pdf", reference());
-        downloadFile(file(pdf, current.number + ".pdf", "application/pdf"));
+        downloadFile(invoiceFile(pdf, current.number));
       }
       if (action === "invoice-compose") showEmail(await api("compose", reference()), false);
     }, !action || action === "invoice-save" ? "Invoice saved." : "");
@@ -249,7 +249,7 @@ export function setupInvoices({ request, run, say }) {
       run(async () => edit(await api("markSent", reference())), "Invoice marked as sent.");
   };
   const message = () => ({ subject: subject.value, text: text.value });
-  const canShare = () => Boolean(attachment && navigator.share && navigator.canShare?.({files: [attachment]}));
+  const canShare = () => Boolean(attachment && navigator.share && navigator.canShare?.(pdfShare(attachment)));
   function showEmail(data, isTemplate) {
     templateMode = isTemplate;
     mailDirty = false;
@@ -259,17 +259,15 @@ export function setupInvoices({ request, run, say }) {
     $("email-help").hidden = !isTemplate;
     subject.value = data.subject;
     text.value = data.text;
-    $("email-submit").textContent = "Save template";
+    $("email-submit").hidden = !isTemplate;
+    $("mail-step").textContent = "";
+    $("mailto").disabled = true;
+    $("mail-options").querySelector("details").open = false;
     if (!isTemplate) {
-      attachment = file(data.pdf, current.number + ".pdf", "application/pdf");
+      attachment = invoiceFile(data.pdf, current.number);
       $("email-to").textContent = "To " + current.email;
-      $("attachment").textContent = "↓  " + attachment.name + "  ·  " + money(current.total);
-      const share = canShare();
-      $("email-note").textContent = share ?
-        "Copy the address, then choose your email app in the share sheet. Check the recipient, subject, message and PDF before sending. Some apps only accept the attachment." :
-        "Open the downloaded draft in a compatible mail app, such as Outlook or Thunderbird. It includes the recipient, message and PDF. Check the sending account before sending.";
-      $("download-draft").hidden = !share;
-      $("email-submit").textContent = share ? "Share PDF with email app" : "Download email draft (.eml)";
+      $("email-note").textContent = attachment.name + "  ·  " + Math.ceil(attachment.size / 1024) + " KB  ·  " + money(current.total);
+      $("share-pdf").hidden = $("share-message").hidden = !canShare();
     }
     view("invoice-email");
   }
@@ -293,20 +291,28 @@ export function setupInvoices({ request, run, say }) {
     };
     $("tokens").append(button);
   }
-  $("attachment").onclick = () => downloadFile(attachment);
+  $("attachment").onclick = () => {
+    downloadFile(attachment);
+    $("mailto").disabled = false;
+    $("mail-step").textContent = "Once " + attachment.name + " has downloaded, open your email app. Attach the PDF manually before sending.";
+  };
   function draft() {
     if (!mail.reportValidity()) return;
     run(async () => {
       const result = await api("draft", { ...reference(), message: message() });
-      downloadFile(file(result.draft, current.number + ".eml", "message/rfc822"));
+      const bytes = Uint8Array.from(atob(result.draft), c => c.charCodeAt(0));
+      downloadFile(new File([bytes], current.number + ".eml", { type: "message/rfc822" }));
       mailDirty = false;
     }, "Open the downloaded draft in your email app.");
   }
   $("download-draft").onclick = draft;
   $("mailto").onclick = () => {
     if (!mail.reportValidity()) return;
-    location.href = "mailto:" + encodeURIComponent(current.email) + "?subject=" +
-      encodeURIComponent(subject.value) + "&body=" + encodeURIComponent(text.value);
+    const link = mailLink(current.email, subject.value, text.value);
+    if (link.length > 2000) {
+      $("mail-step").textContent = "This message may be too long for your mail app. Copy the subject and message above, then attach the downloaded PDF.";
+    }
+    location.href = link;
   };
   for (const [id, value] of [["to", () => current.email], ["subject", () => subject.value], ["body", () => text.value]]) {
     $("copy-" + id).onclick = async () => {
@@ -314,21 +320,27 @@ export function setupInvoices({ request, run, say }) {
       catch { say("Select the text to copy it manually.", true); }
     };
   }
-  mail.onsubmit = async event => {
+  mail.onsubmit = event => {
     event.preventDefault();
-    if (templateMode) return run(async () => {
+    if (!templateMode) return;
+    run(async () => {
       await api("saveTemplate", { template: message() });
       mailDirty = false;
       view("invoice-list");
     }, "Your email template is saved.");
-    if (!canShare()) return draft();
-    try {
-      // Must run during the tap. The PDF was prepared when the editor opened.
-      await navigator.share({ title: subject.value, text: text.value, files: [attachment] });
-      mailDirty = false;
-    } catch (err) {
-      if (err.name !== "AbortError") say("Sharing is unavailable. Download the email draft below instead.", true);
-    }
   };
+  async function share(withMessage) {
+    if (withMessage && !mail.reportValidity()) return;
+    if (!canShare()) return say("Download the PDF and attach it from Downloads.", true);
+    try {
+      const payload = pdfShare(attachment);
+      if (withMessage) Object.assign(payload, { title: subject.value, text: text.value });
+      await navigator.share(payload);
+    } catch (err) {
+      if (err.name !== "AbortError") say("Sharing is unavailable. Attach the downloaded PDF instead.", true);
+    }
+  }
+  $("share-pdf").onclick = () => share(false);
+  $("share-message").onclick = () => share(true);
   return { reset };
 }
