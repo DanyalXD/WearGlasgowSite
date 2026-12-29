@@ -104,4 +104,28 @@
     <use href="#snips" transform="translate(843 568) rotate(-26) scale(.35 .35)"/>
     <use href="#shears" transform="translate(910 571) rotate(-22) scale(.57 .52)"/>
   </g>
+  <!-- Continue the pattern beyond the sloping top edge of the photographed wall. -->
+  <g>
+    <use href="#spool" transform="translate(484 101) rotate(19) scale(.71 .7)"/>
+    <use href="#ripper" transform="translate(567 90) rotate(-42) scale(.41 .38)"/>
+    <use href="#shears" transform="translate(665 95) rotate(48) scale(.63 .62)"/>
+    <use href="#spool" transform="translate(729 115) rotate(-24) scale(.66 .67)"/>
+    <use href="#snips" transform="translate(798 96) rotate(-21) scale(.44 .41)"/>
+    <use href="#ripper" transform="translate(857 121) rotate(-122) scale(.35 .36)"/>
+    <use href="#shears" transform="translate(949 110) rotate(34) scale(.59 .59)"/>
+  </g>
+  <!-- Estimated placements where the costume obscures the lower wall. -->
+  <g>
+    <use href="#shears" transform="translate(258 417) rotate(42) scale(.72 .71)"/>
+    <use href="#spool" transform="translate(299 465) rotate(22) scale(.74 .72)"/>
+    <use href="#ripper" transform="translate(381 451) rotate(34) scale(.43 .42)"/>
+    <use href="#snips" transform="translate(426 466) rotate(-17) scale(.51 .46)"/>
+    <use href="#shears" transform="translate(118 498) rotate(-46) scale(.69 .7)"/>
+    <use href="#spool" transform="translate(220 523) rotate(-17) scale(.77 .76)"/>
+    <use href="#snips" transform="translate(297 521) rotate(18) scale(.54 .47)"/>
+    <use href="#shears" transform="translate(356 524) rotate(-45) scale(.69 .67)"/>
+    <use href="#spool" transform="translate(459 552) rotate(20) scale(.67 .69)"/>
+    <use href="#ripper" transform="translate(82 586) rotate(-132) scale(.44 .43)"/>
+    <use href="#ripper" transform="translate(191 584) rotate(-116) scale(.4 .4)"/>
+  </g>
 </svg>
