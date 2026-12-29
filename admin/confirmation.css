@@ -1,0 +1,32 @@
+.studio-confirm {
+  --tint: #e6eee3;
+  width: min(440px, calc(100% - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: none;
+  border-radius: 22px;
+  color: var(--ink);
+  background: white;
+  box-shadow: 0 20px 70px #13201933;
+  overflow-wrap: anywhere;
+}
+.studio-confirm::backdrop { background: rgb(20 29 23 / 46%); }
+.studio-confirm.is-danger { --accent: #973e31; --tint: #faeae4; }
+.confirm-content { padding: clamp(20px, 5vw, 28px); }
+.confirm-heading, .confirm-summary, .confirm-buttons { display: flex; gap: 12px; align-items: center; }
+.confirm-heading .icon { color: var(--accent); background: var(--tint); width: 40px; height: 40px; padding: 9px; border-radius: 50%; stroke-width: 2.3; }
+.confirm-heading h2 { font-size: clamp(26px, 6vw, 31px); padding-top: 4px; }
+.confirm-summary { margin-top: 20px; padding: 14px 16px; border-radius: 12px; background: #f5f6f2; justify-content: space-between; }
+.confirm-summary span { display: block; color: var(--muted); }
+.confirm-summary b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.confirm-summary b:empty { display: none; }
+#confirm-body p { margin-top: 16px; color: #494941; font-size: 15px; }
+.confirm-buttons { margin-top: 24px; justify-content: flex-end; flex-wrap: wrap; }
+.confirm-buttons .button { min-height: 46px; padding-inline: 18px; }
+.confirm-buttons [data-cancel] { border-color: #cccfc6; }
+@media (max-width: 480px) {
+  .confirm-buttons { gap: 10px; }
+  .confirm-buttons .button { flex: 1 0 auto; padding-inline: 12px; }
+  .confirm-summary { padding: 12px; }
+}

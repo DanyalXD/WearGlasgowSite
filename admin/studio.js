@@ -1,3 +1,5 @@
+import { confirmAction, dismissConfirmation } from "./confirmation.js?v=1";
+
 const $ = id => document.getElementById(id);
 const { apiKey, googleClientId } = window.WEAR_STUDIO;
 const { dateLabel, calendar } = window.studioDates;
@@ -10,6 +12,7 @@ function say(message, error = false) {
   $("feedback").dataset.error = error;
 }
 function clearDashboard() {
+  dismissConfirmation();
   session++;
   navigation++;
   pending.clear();
@@ -162,6 +165,12 @@ function node(tag, text, style = "") {
   el.className = style;
   return el;
 }
+const decisionPrompts = {
+  approved: ["Approve booking?", "This reserves the date in the studio diary."],
+  declined: ["Decline request?", "This closes the request without reserving the date."],
+  completed: ["Mark as complete?", "This moves the enquiry to Completed."],
+  cancelled: ["Cancel booking?", "This removes the reservation from the studio diary."]
+};
 function row(item) {
   const { name, email, phone, message, decision, preferredDate, received, id } = item;
   const entry = node("details", "");
@@ -180,8 +189,14 @@ function row(item) {
     : decision !== "pending" ? [] : preferredDate ? [["approved","Approve"],["declined","Decline"]] : [["completed","Complete"]];
   for (const [next, label] of choices) {
     const button = node("button",label,"button");
-    button.onclick = () => {
-      if (!confirm(label + " for " + name + "? This changes the diary only. Email the client separately.")) return;
+    button.onclick = async () => {
+      const [title, effect] = decisionPrompts[next];
+      if (!await confirmAction({
+        title, action: label, message: effect + " Email the client separately.",
+        summary: { label: name, detail: preferredDate ? dateLabel(preferredDate) : "General enquiry" },
+        danger: next === "declined" || next === "cancelled",
+        cancel: next === "cancelled" ? "Keep booking" : "Cancel"
+      })) return;
       run(async () => {
         render(await request("decide", { id, previous: decision, decision: next }), !state);
         item.decision = next;
@@ -237,7 +252,7 @@ function sectionData(name) {
     if (key === "enquiries") return inbox();
     if (key === "invoices") {
       const [module, data] = await Promise.all([
-        import("./invoices.js?v=5"), request("list", {}, "studioInvoices")
+        import("./invoices.js?v=6"), request("list", {}, "studioInvoices")
       ]);
       if (active !== session) return;
       invoices ??= module.setupInvoices({ request, run, say });
@@ -257,6 +272,7 @@ function sectionData(name) {
 }
 
 async function navigate() {
+  dismissConfirmation();
   if (!auth?.currentUser) return;
   if ($("dashboard").inert) {
     history.replaceState(null, "", "#" + route);
@@ -302,8 +318,12 @@ function calendarAction(action, data = {}) {
     if (!state.connected && googleClientId) enableGoogle();
   }, action === "disconnect" ? "Disconnected. The saved calendar token was removed." : "Calendar synchronised.");
 }
-$("disconnect").onclick = () => {
-  if (confirm("Disconnect the calendar for the entire studio and remove its busy dates?")) calendarAction("disconnect");
+$("disconnect").onclick = async () => {
+  if (await confirmAction({
+    title: "Disconnect Google Calendar?",
+    message: "This stops syncing for the whole studio. Busy times from Google will no longer block dates in the diary.",
+    action: "Disconnect", danger: true
+  })) calendarAction("disconnect");
 };
 $("sync").onclick = () => calendarAction("sync");
 let googleReady = false, googleLoading = false;
@@ -364,8 +384,8 @@ async function start() {
       say(messages[error.code] || "Unable to sign in with Google. Please try again.", true);
     } finally { button.disabled = false; }
   };
-  $("logout").onclick = () => {
-    if (!invoices || invoices.canLeave()) sdk.signOut(auth);
+  $("logout").onclick = async () => {
+    if (!invoices || await invoices.canLeave()) sdk.signOut(auth);
   };
   sdk.onAuthStateChanged(auth, user => {
     clearDashboard();
