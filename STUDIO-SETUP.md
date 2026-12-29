@@ -79,3 +79,9 @@ email template. No enquiry or mailbox data is used by this function.
   Open the .eml draft in a compatible mail app, or download the PDF and attach it
   manually if needed. The website never sends mail on your behalf for invoices.
   Mark as sent records your confirmation and locks that invoice against edits.
+
+## Install Wear Studio
+
+Open https://wearglasgow.co.uk/admin/ in a regular browser window. In **Settings**, choose **Install app** when offered. On Android, Chrome also offers **Add to Home screen → Install** in its menu. On iPhone or iPad, use Safari’s **Share → Add to Home Screen**. Launch the installed app and sign in with an approved account if prompted.
+
+The manifest and service worker are scoped to `/admin/`. The app needs internet access. The worker provides a static retry screen for failed page loads and does not store customer records, invoices, tokens or PDFs. No Firebase deployment is required to update the app shell.

@@ -1,0 +1,22 @@
+{
+  "id": "./",
+  "name": "Wear Glasgow Studio",
+  "short_name": "Wear Studio",
+  "description": "Manage the Wear Glasgow studio diary, enquiries and invoices.",
+  "lang": "en-GB",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f6f2",
+  "theme_color": "#202520",
+  "icons": [
+    { "src": "icons/wear-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/wear-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/wear-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Diary", "url": "./#diary" },
+    { "name": "Enquiries", "url": "./#enquiries" },
+    { "name": "Invoices", "url": "./#invoices" }
+  ]
+}
