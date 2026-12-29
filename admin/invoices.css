@@ -34,10 +34,10 @@
 #email-form { max-width: 760px; margin: auto; }
 #email-to { overflow-wrap: anywhere; }
 #tokens { display: flex; flex-wrap: wrap; gap: 8px; }
-#tokens button { background: #f0f2e9; padding: 8px 12px; border-radius: 10px; }
+#tokens button, .attachment { background: #f0f2e9; padding: 8px 12px; border-radius: 10px; }
 #tokens button { font: 13px monospace; }
-#tokens button:hover { background: #dce2cf; }
-#copy-mail, #email-submit, #mail-options { margin-top: 16px; }
+#tokens button:hover, .attachment:hover { background: #dce2cf; }
+.attachment, #copy-mail, #email-submit, #mail-options { margin-top: 16px; }
 #mail-options details { margin-top: 16px; }
 @media (max-width: 850px) {
   #billing .inv-record { grid-template-columns: 1fr auto; gap: 5px; }
@@ -66,15 +66,4 @@
   .history-filters label:first-child { grid-column: 1 / -1; }
   .history-filters button { grid-area: 2 / 2; }
   .history-summary { gap: 4px; margin-top: 15px; }
-}
-.gmail-steps { padding: 22px; border-radius: 16px; background: #f0f2e9; }
-.gmail-steps h2 { font-size: 28px; }
-.gmail-steps p { margin: 10px 0 16px; }
-.gmail-steps .row { justify-content: start; }
-.gmail-steps #mail-step { margin: 14px 0 0; font-weight: 500; }
-.gmail-steps #mail-step:empty { display: none; }
-.gmail-steps button:disabled { cursor: not-allowed; }
-@media (max-width: 540px) {
-  .gmail-steps { padding: 16px; }
-  .gmail-steps button { width: 100%; padding-inline: 10px; }
 }

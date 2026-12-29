@@ -1,4 +1,4 @@
-import { setupInvoices } from "./invoices.js?v=2";
+import { setupInvoices } from "./invoices.js";
 const $ = id => document.getElementById(id);
 const { apiKey, googleClientId } = window.WEAR_STUDIO;
 const { dateLabel, calendar } = window.studioDates;

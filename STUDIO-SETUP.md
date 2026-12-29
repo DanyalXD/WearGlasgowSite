@@ -74,10 +74,8 @@ email template. No enquiry or mailbox data is used by this function.
   Firestore holds invoice fields and templates only. Exports downloaded to your
   device or added to messages are subject to your device and mail storage settings.
 - Use Email template to insert fields like `{{client}}`, `{{number}}`, `{{total}}`
-  and `{{due}}`. For Gmail, choose Download PDF, wait for the file to finish
-  downloading and choose Open email app. Attach the saved PDF from Downloads
-  using the paperclip. Check the recipient, message and PDF before sending.
-  Under Other ways to send, share just the PDF, share with the template message
-  on supported devices, or open an .eml draft in a compatible desktop mail app.
-  The website never sends mail on your behalf for invoices.
+  and `{{due}}`. Check the preview before sharing. File sharing varies by device,
+  so check the recipient, subject, message and attachment in your email app.
+  Open the .eml draft in a compatible mail app, or download the PDF and attach it
+  manually if needed. The website never sends mail on your behalf for invoices.
   Mark as sent records your confirmation and locks that invoice against edits.
