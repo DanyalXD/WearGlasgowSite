@@ -104,7 +104,24 @@ h1 { font-size: clamp(50px, 5.05vw, 108px); margin: 32px auto; }
 
 
 /* Services */
-.services h2 { padding: var(--spacing) var(--gutter) calc(var(--spacing) * .55); text-align: center; }
+.services h2 {
+  position: relative;
+  isolation: isolate;
+  padding: var(--spacing) var(--gutter) calc(var(--spacing) * .65);
+  text-align: center;
+}
+.services h2::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -52px;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 7.6em 2.25em at 50% 43%, white 62%, transparent 100%),
+    linear-gradient(to top, white, transparent 38%),
+    url("../images/studio-wall.webp") center top / clamp(360px, 48vw, 680px) auto repeat;
+  opacity: .4;
+}
 .service-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5vw; }
 .service-grid article { display: grid; grid-template-rows: auto 1fr; }
 .service-grid img, .service-grid h3 { grid-area: 1 / 1; border-radius: 22px; }
