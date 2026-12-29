@@ -35,7 +35,8 @@ export function setupInvoices({ request, run, say }) {
   let rows = [], current, dirty = false, mailDirty = false, templateMode = false;
   let target = text, attachment = null, loadedAt = 0;
   const services = new Map();
-  const reference = () => ({ id: current.id, version: current.version });
+  const options = $("invoice-options");
+  const reference = (row = current) => ({ id: row.id, version: row.version });
   const canLeave = () => !(dirty || mailDirty) || confirm("Discard your unsaved changes?");
   window.addEventListener("beforeunload", event => {
     if (dirty || mailDirty) { event.preventDefault(); event.returnValue = true; }
@@ -45,6 +46,7 @@ export function setupInvoices({ request, run, say }) {
     window.scrollTo({ top: 0, behavior: "instant" });
   }
   function reset() {
+    options.close();
     dirty = mailDirty = false;
     current = attachment = null;
     rows = [];
@@ -96,7 +98,14 @@ export function setupInvoices({ request, run, say }) {
       number.append(el("small", invoiceDate.format(new Date(row.issued))));
       button.append(number, who, el("span", "Due " + due), status, el("strong", money(row.total)));
       button.onclick = () => { say(""); edit(row); };
-      root.append(button);
+      const actions = el("button", "•••", "inv-options");
+      actions.id = "options-" + row.id;
+      actions.setAttribute("aria-label", "Options for " + row.number);
+      actions.setAttribute("aria-haspopup", "dialog");
+      actions.onclick = () => openOptions(row);
+      const record = el("div", "", "inv-row");
+      record.append(button, actions);
+      root.append(record);
     }
     const count = root.children.length;
     $("invoice-count").textContent = count + (count === 1 ? " invoice" : " invoices") +
@@ -104,6 +113,29 @@ export function setupInvoices({ request, run, say }) {
     $("history-total").textContent = "Total shown  " + money(total);
     if (!root.children.length) root.append(el("p", rows.length ? "No matches in the loaded invoices." :
       "Create your first invoice to start saving clients and services.", "note"));
+  }
+  $("options-close").onclick = () => options.close();
+  options.onclick = event => { if (event.target === options) options.close(); };
+  window.addEventListener("hashchange", () => options.close());
+  options.onclose = () => {
+    $("options-number").textContent = $("options-client").textContent = "";
+    options.onsubmit = null;
+  };
+  function openOptions(row) {
+    $("options-number").textContent = row.number;
+    $("options-client").textContent = [row.client, money(row.total), statuses[row.status]].join(" · ");
+    $("options-sent").hidden = row.status !== "draft";
+    options.onsubmit = event => {
+      event.preventDefault();
+      options.close();
+      switch (event.submitter.value) {
+        case "sent": markSent(row, true); break;
+        case "open": say(""); edit(row); break;
+        case "pdf": run(() => downloadPdf(row)); break;
+        case "duplicate": newInvoice(row); break;
+      }
+    };
+    options.showModal();
   }
   async function load(append = false) {
     const result = await api("list", append ? { before: rows.at(-1).sequence } : {});
@@ -204,8 +236,6 @@ export function setupInvoices({ request, run, say }) {
   form.oninput = () => { dirty = true; totals(); };
   function edit(row) {
     current = row;
-    const saved = rows.findIndex(v => v.id === row.id);
-    if (saved >= 0) rows[saved] = row;
     dirty = mailDirty = false;
     const locked = row.status !== "draft";
     $("invoice-title").textContent = row.number || "New invoice";
@@ -236,23 +266,32 @@ export function setupInvoices({ request, run, say }) {
     history();
     edit(row);
   }
+  async function downloadPdf(row) {
+    const { pdf } = await api("pdf", reference(row));
+    downloadFile(file(pdf, row.number + ".pdf", "application/pdf"));
+  }
   form.onsubmit = event => {
     event.preventDefault();
     const action = event.submitter?.id;
     run(async () => {
       await save();
-      if (action === "invoice-pdf") {
-        const { pdf } = await api("pdf", reference());
-        downloadFile(file(pdf, current.number + ".pdf", "application/pdf"));
-      }
+      if (action === "invoice-pdf") await downloadPdf(current);
       if (action === "invoice-compose") showEmail(await api("compose", reference()), false);
     }, !action || action === "invoice-save" ? "Invoice saved." : "");
   };
-  $("mark-sent").onclick = () => {
+  async function markSent(row, fromHistory = false) {
     if (dirty) return say("Save your changes before marking this invoice as sent.", true);
-    if (confirm("Already sent " + current.number + " in your email app? This locks the invoice without sending anything."))
-      run(async () => edit(await api("markSent", reference())), "Invoice marked as sent.");
-  };
+    if (row.status !== "draft" || !confirm("Already sent " + row.number + " to " + row.client +
+      "? This locks the invoice without sending anything.")) return;
+    await run(async () => {
+      const updated = await api("markSent", reference(row));
+      rows = rows.map(r => r.id === updated.id ? updated : r);
+      if (fromHistory) renderList();
+      else edit(updated);
+    }, row.number + " marked as sent.");
+    if (fromHistory) ($("options-" + row.id) || $("invoice-filter")).focus({ preventScroll: true });
+  }
+  $("mark-sent").onclick = () => markSent(current);
   const message = () => ({ subject: subject.value, text: text.value });
   const canShare = () => Boolean(attachment && navigator.share && navigator.canShare?.({files: [attachment]}));
   function showEmail(data, isTemplate) {

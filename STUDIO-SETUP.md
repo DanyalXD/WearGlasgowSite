@@ -78,7 +78,8 @@ email template. No enquiry or mailbox data is used by this function.
   so check the recipient, subject, message and attachment in your email app.
   Open the .eml draft in a compatible mail app, or download the PDF and attach it
   manually if needed. The website never sends mail on your behalf for invoices.
-  Mark as sent records your confirmation and locks that invoice against edits.
+  Choose **Mark as sent** in the editor or the draft’s three-dot menu in
+  Invoice history. Confirming locks the invoice against edits without sending mail.
 
 ## Install Wear Studio
 
