@@ -6,6 +6,13 @@
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
   <title>Studio admin | Wear Glasgow</title>
+  <meta name="theme-color" content="#202520">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Wear Studio">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/wear-180.png">
+  <script defer src="install.js"></script>
   <link rel="icon" href="../images/favicon-32x32.png">
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://us-central1-wearglasgow.cloudfunctions.net" crossorigin>
@@ -14,7 +21,7 @@
   <link rel="preload" href="../fonts/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../css/style.css">
   <link rel="stylesheet" href="../css/dates.css">
-  <link rel="stylesheet" href="studio.css?v=4">
+  <link rel="stylesheet" href="studio.css?v=5">
   <link rel="stylesheet" href="invoices.css?v=4">
 </head>
 <body>
@@ -133,6 +140,14 @@
           <button id="connect" class="button primary" disabled>Connect Google Calendar</button>
           <button id="sync" class="button" hidden>Sync now</button>
           <button id="disconnect" class="plain" hidden>Disconnect</button>
+        </section>
+        <section class="card row" id="install-panel" hidden>
+          <img src="icons/wear-192.png" alt="" width="60" height="60" loading="lazy">
+          <div>
+            <h2>Install Wear Studio</h2>
+            <p class="note" id="install-help" role="status"></p>
+          </div>
+          <button type="button" class="button primary" id="install-app" hidden>Install app</button>
         </section>
         </div>
       </section>
