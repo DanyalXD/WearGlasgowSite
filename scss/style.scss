@@ -108,7 +108,9 @@ h1 { font-size: clamp(50px, 5.05vw, 108px); margin: 32px auto; }
   color: #000;
   position: relative;
   isolation: isolate;
-  padding: var(--spacing) var(--gutter) calc(var(--spacing) * .65);
+  min-height: clamp(460px, 45vw, 770px);
+  align-content: center;
+  padding-inline: var(--gutter);
   text-align: center;
 }
 .services h2::before {
@@ -194,7 +196,7 @@ fieldset:disabled button { cursor: not-allowed; }
   h1 { font-size: 8.55vw; margin: 24px 0; line-height: 1.16; }
   .gallery-controls { bottom: 18px; }
   .counter { margin-right: auto; }
-  .services h2 { font-size: clamp(29px, 7.5vw, 38px); }
+  .services h2 { min-height: 390px; font-size: clamp(29px, 7.5vw, 38px); }
   .service-grid, .about .wrap { grid-template-columns: 1fr; gap: 32px; }
   .service-grid img, .about img { aspect-ratio: 1.2; }
   .service-grid p { margin-top: 12px; max-width: none; }
