@@ -70,17 +70,18 @@ async function invoicePdf(row) {
     line(y);
     y += 10;
   }
-  if (y + 108 > 764) newPage();
+  if (y + 80 + (row.includeVat ? 42 : 0) + (row.paid ? 42 : 0) > 764) newPage();
   const totals = row.includeVat ? [["Subtotal", row.subtotal]] : [];
   if (row.includeVat) totals.push(["VAT (" + row.vatRate / 100 + "%)", row.vat]);
+  if (row.paid) totals.push(["Invoice total", row.total], ["Payments received", row.paid]);
   for (const [key, amount] of totals) {
     print(key, 291, y, 115);
     print(money(amount), 410, y, 141, 10, "Body", "right");
     y += 21;
   }
   doc.rect(44, y + 3, 507, 48).fill("#f0f2e9");
-  print("Total due", 57, y + 17, 192, 22, "Times-Italic");
-  print(money(row.total), 251, y + 13, 286, 18, "Body", "right");
+  print(row.paid ? "Balance due" : "Total due", 57, y + 17, 192, 22, "Times-Italic");
+  print(money(row.total - (row.paid || 0)), 251, y + 13, 286, 18, "Body", "right");
   y += 80;
   for (const [key, text] of [["PAYMENT DETAILS", row.payment], ["NOTES", row.notes]]) {
     if (!text) continue;

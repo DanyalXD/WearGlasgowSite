@@ -64,4 +64,4 @@ function schedule(state = {}, now = Date.now()) {
   });
   return { days, stale };
 }
-module.exports = { validDate, validSettings, defaults, dates, schedule, statuses, summariseBusy };
+module.exports = { londonDay, validDate, validSettings, defaults, dates, schedule, statuses, summariseBusy };
