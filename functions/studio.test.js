@@ -10,7 +10,8 @@ function fakeDB() {
   const rows = new Map();
   const db = { collection: name => ({ doc: key => {
     const path = name + "/" + key;
-    return { path, get: async () => ({ data: () => structuredClone(rows.get(path)) }) };
+    return { path, get: async () => ({ data: () => structuredClone(rows.get(path)) }),
+      set: async (data, opts) => rows.set(path, opts?.merge ? { ...rows.get(path), ...data } : data) };
   } }), runTransaction: async fn => fn({
     get: r => r.get(), set: (r, data) => rows.set(r.path, data),
     update: (r, data) => rows.set(r.path, { ...rows.get(r.path), ...data }),
@@ -71,6 +72,24 @@ test("studio authorisation requires a verified Google identity and an active UID
   }
   rows.set("websiteStudioAdmins/studio",{active:false,email:user.email});
   await assert.rejects(check({}),{status:403});
+});
+test("the customer switch hides dates independently of studio settings and preserves bookings",async()=>{
+  const {db,rows}=fakeDB();
+  const path="websiteStudio/schedule";
+  const day=dates()[4];
+  const initial={published:false, settings:defaults, reserved:{[day]:id}, connected:true, syncedAt:Date.now()};
+  rows.set(path,initial);
+  const act=body=>studioAction(db,body,"admin");
+  assert.deepEqual(publicSchedule(rows.get(path)).days,{});
+  assert.equal((await act({action:"load"})).days[day],"closed");
+  await assert.rejects(act({action:"visibility",published:"false"}),{status:400});
+  await act({action:"visibility",published:true});
+  assert.equal(publicSchedule(rows.get(path)).days[day],"closed");
+  await act({action:"visibility",published:false});
+  assert.deepEqual(rows.get(path),initial);
+  await act({action:"settings",settings:{...defaults,start:10},published:true});
+  assert.deepEqual(publicSchedule(rows.get(path)).days,{});
+  assert.equal(rows.get(path).settings.start,10);
 });
 test("admin validates hours and ranges, closes approved dates and prevents another approval",async()=>{
   const {db,rows}=fakeDB();

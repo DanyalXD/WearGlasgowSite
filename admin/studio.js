@@ -10,6 +10,9 @@ function say(message, error = false) {
 }
 function clearDashboard() {
   session++;
+  $("preview").close();
+  $("preview-calendar").replaceChildren();
+  $("preview-date").textContent = "";
   $("dashboard").hidden = $("logout").hidden = true;
   $("login").hidden = false;
   $("inbox").replaceChildren();
@@ -54,7 +57,30 @@ function selectDay(key) {
   $("effective").textContent = state.reserved.includes(key) ? "Reserved by an approved enquiry. Cancel it to reopen this date."
     : "Effective status · " + (state.days[key] === "closed" ? "Unavailable" : state.days[key]) + ". Notice and calendar limits still apply.";
 }
-const draw = calendar(document.querySelector(".calendar"), selectDay, true);
+const draw = calendar($("diary-calendar"), selectDay, true);
+$("preview-button").onclick = () => {
+  const preview = calendar($("preview-calendar"), key => {
+    $("preview-date").textContent = dateLabel(key) + (state.days[key] === "limited" ? " · Limited" : "");
+  });
+  $("preview-date").textContent = "Select a preferred date";
+  preview(state.days);
+  $("preview").showModal();
+};
+$("preview-close").onclick = () => $("preview").close();
+function showVisibility(published) {
+  state.published = published;
+  $("publication").setAttribute("aria-checked", String(published));
+  $("publication").textContent = published ? "On" : "Off";
+  $("visibility-note").textContent = published ? "Visible on the website" : "Hidden from the website";
+}
+$("publication").onclick = async () => {
+  const published = !state.published;
+  await run(async () => {
+    const saved = await request("visibility", { published });
+    showVisibility(saved.published);
+  }, published ? "Customers can now request dates." : "Calendar hidden. General enquiries are still open.");
+  if (state) $("publication").focus({preventScroll:true});
+};
 field(edit,"from").oninput = e => {
   if (state.days[e.target.value]) { selectDay(e.target.value); draw(state.days, e.target.value); }
 };
@@ -83,11 +109,9 @@ function render(result, resetSettings = false) {
   draw(state.days, field(edit,"from").value);
   if (resetSettings) {
     for (const key of ["start","end","notice"]) field(settings,key).value = state.settings[key];
-    field(settings,"published").checked = state.published;
     $("weekdays").querySelectorAll("input").forEach(c => { c.checked = state.settings.weekdays.includes(+c.value); });
   }
-  $("publication").textContent = state.published ? "Published" : "Private";
-  $("publication").classList.toggle("active", state.published);
+  showVisibility(state.published);
   $("connection").textContent = state.connected ? "Connected" : "Optional";
   $("connection").classList.toggle("active", state.connected);
   $("sync").hidden = $("disconnect").hidden = !state.connected;
@@ -107,7 +131,7 @@ settings.onsubmit = e => {
   const data = Object.fromEntries(["start","end","notice"].map(k => [k, +field(settings,k).value]));
   if (data.start >= data.end) return say("Closing time must be after opening time.", true);
   data.weekdays = Array.from($("weekdays").querySelectorAll("input:checked"), c => +c.value);
-  run(async () => render(await request("settings", { settings: data, published: field(settings,"published").checked }), true), "Studio settings saved.");
+  run(async () => render(await request("settings", { settings: data }), true), "Studio settings saved.");
 };
 function node(tag, text, style = "") {
   const el = document.createElement(tag);

@@ -39,8 +39,19 @@
       </div>
       <div class="panels">
         <section class="card">
-          <div class="row"><h2>Availability</h2><span class="tag" id="publication"></span></div>
-          <div class="calendar"></div>
+          <div class="row">
+            <h2>Availability</h2>
+            <button class="plain" id="preview-button" aria-haspopup="dialog">Preview</button>
+          </div>
+          <div class="row visibility">
+            <div>
+              <strong id="visibility-label">Customer calendar</strong>
+              <p id="visibility-note"></p>
+            </div>
+            <button type="button" id="publication" role="switch" aria-checked="false"
+              aria-labelledby="visibility-label" aria-describedby="visibility-note">Off</button>
+          </div>
+          <div class="calendar" id="diary-calendar"></div>
           <form id="edit">
             <div class="pair">
               <label>From<input required type="date" name="from"></label>
@@ -77,7 +88,6 @@
             <label>Close at<select name="end"></select></label>
           </div>
           <label>Minimum notice in days<input type="number" name="notice" min="0" max="90" required></label>
-          <label class="check"><input name="published" type="checkbox">Show availability on the website</label>
           <button class="button primary">Save settings</button>
         </form>
         <section class="card">
@@ -90,6 +100,15 @@
         </section>
       </div>
     </div>
+    <dialog id="preview" class="card" aria-labelledby="preview-title">
+      <div class="row">
+        <h2 id="preview-title">Customer preview</h2>
+        <button class="plain" id="preview-close" autofocus>Close</button>
+      </div>
+      <p class="note">Try a date here. This preview won’t book a date, send email or change the website.</p>
+      <div class="calendar" id="preview-calendar"></div>
+      <p id="preview-date" role="status"></p>
+    </dialog>
   </main>
   <script src="../js/contact-config.js"></script>
   <script src="../js/studio-dates.js"></script>

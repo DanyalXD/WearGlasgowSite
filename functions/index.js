@@ -99,7 +99,7 @@ exports.studioAvailability = onRequest(studioOptions, async (req, res) => {
   if (req.method !== "GET") return res.status(405).set("Allow", "GET").json({});
   try {
     const result = publicSchedule((await studioRef(db).get()).data());
-    res.set("Cache-Control", "public, max-age=60");
+    res.set("Cache-Control", "no-store");
     return res.json(result);
   } catch {
     return res.status(503).json({ message: "Availability unavailable." });

@@ -78,20 +78,30 @@
   function reset() { select(""); if (days) update(days); }
   clear.onclick = () => { reset(); summary.focus(); };
   picker.closest("form").addEventListener("reset", reset);
+  let version = 0;
   async function load() {
+    const request = ++version;
     try {
       const response = await fetch(new URL("studioAvailability", window.WEAR_CONTACT.endpoint), { credentials: "omit", cache: "no-store" });
       if (!response.ok) throw new Error();
       const result = await response.json();
+      if (request !== version) return;
       if (!Object.keys(result.days).length) throw new Error();
       days = result.days;
+      if (value.value && (!days[value.value] || days[value.value] === "closed")) select("");
       update(days, value.value);
       picker.hidden = false;
     } catch {
-      reset();
+      if (request !== version) return;
+      days = null;
+      select("");
+      picker.querySelector(".month").replaceChildren();
       picker.hidden = true;
     }
   }
   picker.addEventListener("stale", () => { reset(); load(); });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !picker.closest("fieldset").disabled) load();
+  });
   load();
 })();

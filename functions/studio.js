@@ -63,6 +63,11 @@ async function studioAction(db, body, uid) {
   const ref = studioRef(db);
   if (body.action === "inbox") return inbox(db, body.cursor);
   if (body.action === "load") return dashboard((await ref.get()).data());
+  if (body.action === "visibility") {
+    requireValue(typeof body.published === "boolean");
+    await ref.set({ published: body.published }, { merge: true });
+    return { published: body.published };
+  }
   return db.runTransaction(async tx => {
     const state = (await tx.get(ref)).data() || {};
     const range = dates();
@@ -71,13 +76,12 @@ async function studioAction(db, body, uid) {
     }
     switch (body.action) {
       case "settings": {
-        requireValue(validSettings(body.settings) && typeof body.published === "boolean");
+        requireValue(validSettings(body.settings));
         const { weekdays, start, end, notice } = body.settings;
         if (state.connected && (start !== state.settings?.start || end !== state.settings?.end)) {
           state.syncedAt = null;
         }
         state.settings = { weekdays, start, end, notice };
-        state.published = body.published;
         break;
       }
       case "setDays": {
