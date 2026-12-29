@@ -17,6 +17,21 @@ firebase deploy --project wearglasgow --only functions:website-contact:studioAdm
 
 5. Publish the static site through its existing GitHub Pages workflow. Sign in at `https://wearglasgow.co.uk/admin/`. Set working days, opening hours and notice, then tick **Show availability on the website** and save. Verify in a signed-out browser that only date statuses appear. Test one enquiry with a date and one without. The contact form still works when the calendar is unpublished.
 
+## Provision studio access with the Admin SDK
+
+As an alternative to creating the records by hand in step 2, use the included operator script after verifying the rules in step 3. It requires the Functions dependencies and Google Application Default Credentials with permission to look up Firebase Auth users and write Firestore documents in `wearglasgow`. Keep credentials outside the repository. A Firebase CLI login alone does not configure Application Default Credentials.
+
+Use existing, verified Firebase Authentication email addresses in place of the examples. Run the read-only check first.
+
+```sh
+node scripts/setup-studio.cjs studio@example.com developer@example.com
+node scripts/setup-studio.cjs --apply studio@example.com developer@example.com
+```
+
+The script checks both accounts before writing, creates only missing records in one transaction and verifies them afterwards. A new diary starts unpublished with Google Calendar disconnected. Existing settings, booking records and disabled access stay untouched. The script stops if any requested account is missing, disabled or unverified.
+
+Project permissions are managed separately in Google Cloud IAM. For a designated project administrator, grant **Firebase Admin** (`roles/firebase.admin`) on `wearglasgow` and verify the binding. This role covers Firebase services across the whole project. The studio inbox still requires its own UID record.
+
 ## Optional Google Calendar setup
 
 A project owner does this once. Studio staff can then connect, refresh or disconnect their own primary calendar from the dashboard without developer access.
