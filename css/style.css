@@ -105,6 +105,7 @@ h1 { font-size: clamp(50px, 5.05vw, 108px); margin: 32px auto; }
 
 /* Services */
 .services h2 {
+  text-shadow: 0 0 .09em #fffc, 0 0 .22em #fff9;
   color: #000;
   position: relative;
   isolation: isolate;
