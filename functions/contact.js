@@ -27,13 +27,18 @@ function validateEnquiry(data) {
   const message = field("message", 10, 5000, true);
   const website = field("website", 0, 200);
   if (website) throw new ContactError(400, "Your enquiry could not be submitted.");
-  return { requestId, name, email, phone, message };
+  const enquiry = { requestId, name, email, phone, message };
+  if (data.preferredDate !== undefined) {
+    if (!require("./availability").validDate(data.preferredDate)) throw new ContactError(400, "Please select a valid date.");
+    enquiry.preferredDate = data.preferredDate;
+  }
+  return enquiry;
 }
 function payloadHash(enquiry) {
   return createHash("sha256").update(JSON.stringify(enquiry)).digest("hex");
 }
 function emailText(enquiry) {
   return ["New website enquiry", "", `Name: ${enquiry.name}`, `Email: ${enquiry.email}`,
-    `Phone: ${enquiry.phone || "Not provided"}`, "", enquiry.message].join("\n");
+    `Phone: ${enquiry.phone || "Not provided"}`, ...(enquiry.preferredDate ? ["Requested date: " + enquiry.preferredDate] : []), "", enquiry.message].join("\n");
 }
 module.exports = { ContactError, validateEnquiry, payloadHash, emailText };

@@ -76,6 +76,7 @@
     if (busy) return;
     const data = new FormData(form);
     const enquiry = Object.fromEntries(["name", "email", "phone", "message", "website"].map((key) => [key, String(data.get(key) || "").trim()]));
+    if (data.get("preferredDate")) enquiry.preferredDate = data.get("preferredDate");
     form.elements.name.setCustomValidity(enquiry.name ? "" : "Please enter your name.");
     form.elements.email.setCustomValidity(/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(enquiry.email)
       ? "" : "Enter an email address such as name@example.com.");
@@ -102,6 +103,10 @@
         credentials: "omit", referrerPolicy: "no-referrer"
       });
       if (!response.ok) {
+        if (response.status === 409 && enquiry.preferredDate) {
+          document.getElementById("preferred-date").dispatchEvent(new Event("stale"));
+          throw new Error("That date is no longer available. Choose another or send your enquiry without a date.");
+        }
         if (response.status === 400) throw new Error("Please check your contact details and project description, then try again.");
         if (response.status === 429) throw new Error("We have received too many enquiries. Please try again later.");
         throw new Error("We could not confirm receipt of your enquiry. Your message is still here; please try again.");

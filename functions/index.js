@@ -10,6 +10,8 @@ const { sendEnquiryEmail } = require("./google-mail");
 const { ContactError, validateEnquiry, payloadHash, emailText } = require("./contact");
 initializeApp();
 const db = getFirestore();
+const { getAuth } = require("firebase-admin/auth");
+const { studioRef, publicSchedule, adminHandler, studioAction } = require("./studio");
 const mailbox = defineSecret("CONTACT_MAILBOX");
 const googleOAuth = defineSecret("CONTACT_GOOGLE_OAUTH");
 const origins = ["https://wearglasgow.co.uk", "https://www.wearglasgow.co.uk",
@@ -41,6 +43,11 @@ exports.submitEnquiry = onRequest({ region, cors: origins, maxInstances: 2, time
       }
       if ((ipCount.data()?.count || 0) >= 5 || (dayCount.data()?.count || 0) >= 100) {
         throw new ContactError(429, "We have received too many enquiries. Please try again later.");
+      }
+      if (enquiry.preferredDate) {
+        const state = (await tx.get(studioRef(db))).data();
+        const status = publicSchedule(state).days[enquiry.preferredDate];
+        if (!["available", "limited"].includes(status)) throw new ContactError(409, "That date is unavailable.");
       }
       tx.create(ref, { ...enquiry, payloadHash: hash, createdAt: FieldValue.serverTimestamp(), deliveryStatus: "pending" });
       const expiresAt = Timestamp.fromMillis(now + 2 * 86400000);
@@ -86,3 +93,17 @@ exports.emailEnquiry = onDocumentCreated({ region, document: "websiteEnquiries/{
     throw new Error("Contact email delivery failed.");
   }
 });
+
+const studioOptions = { region, cors: origins, maxInstances: 2, timeoutSeconds: 30, invoker: "public" };
+exports.studioAvailability = onRequest(studioOptions, async (req, res) => {
+  if (req.method !== "GET") return res.status(405).set("Allow", "GET").json({});
+  try {
+    const result = publicSchedule((await studioRef(db).get()).data());
+    res.set("Cache-Control", "public, max-age=60");
+    return res.json(result);
+  } catch {
+    return res.status(503).json({ message: "Availability unavailable." });
+  }
+});
+exports.studioAdmin = onRequest(studioOptions, adminHandler(db, getAuth(), origins, studioAction));
+require("./calendar").registerCalendar(exports, db, getAuth(), origins, studioOptions);

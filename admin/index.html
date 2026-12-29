@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Studio diary | Wear Glasgow</title>
+  <link rel="icon" href="../images/favicon-32x32.png">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/dates.css">
+  <link rel="stylesheet" href="studio.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="../" aria-label="Wear Glasgow home"><img src="../images/favicon-196x196.png" width="196" height="196" alt="Wear Glasgow"></a>
+    <span class="eyebrow">Studio admin</span>
+    <button class="plain" id="logout" hidden>Sign out</button>
+  </header>
+  <main>
+    <p id="feedback" role="status" aria-live="polite"></p>
+    <form class="card login" id="login">
+      <h1>Studio <em>sign in</em></h1>
+      <label>Email<input type="email" name="email" autocomplete="username" required></label>
+      <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+      <button class="button primary" disabled>Sign in</button>
+    </form>
+    <div id="dashboard" hidden>
+      <div class="row title">
+        <h1>Studio <em>diary</em></h1>
+        <button id="refresh" class="button">Refresh</button>
+      </div>
+      <div class="panels">
+        <section class="card">
+          <div class="row"><h2>Availability</h2><span class="tag" id="publication"></span></div>
+          <div class="calendar"></div>
+          <form id="edit">
+            <div class="pair">
+              <label>From<input required type="date" name="from"></label>
+              <label>Through<input required type="date" name="to"></label>
+            </div>
+            <p class="note" id="effective"></p>
+            <div class="row">
+              <select name="status" aria-label="Date availability">
+                <option value="default">Usual hours</option>
+                <option value="available">Available</option>
+                <option value="limited">Limited</option>
+                <option value="closed">Unavailable</option>
+              </select>
+              <button class="button primary">Apply</button>
+            </div>
+          </form>
+        </section>
+        <section class="card">
+          <div class="row"><h2>Enquiries</h2>
+            <select id="filter" aria-label="Filter enquiries">
+              <option value="">All</option><option>Pending</option><option>Approved</option>
+              <option>Declined</option><option>Completed</option><option>Cancelled</option>
+            </select>
+          </div>
+          <p class="note">Approving a request closes that day. Use Reply to email the client.</p>
+          <div id="inbox"></div>
+          <button class="plain" id="more" hidden>Load older enquiries</button>
+        </section>
+        <form class="card" id="settings">
+          <h2>Studio hours</h2>
+          <fieldset><legend>Working days · Glasgow time</legend><div id="weekdays"></div></fieldset>
+          <div class="pair">
+            <label>Open from<select name="start"></select></label>
+            <label>Close at<select name="end"></select></label>
+          </div>
+          <label>Minimum notice in days<input type="number" name="notice" min="0" max="90" required></label>
+          <label class="check"><input name="published" type="checkbox">Show availability on the website</label>
+          <button class="button primary">Save settings</button>
+        </form>
+        <section class="card">
+          <div class="row"><h2>Google Calendar</h2><span class="tag" id="connection"></span></div>
+          <p class="note">Optionally check the studio’s primary calendar every 15 minutes. Busy hours limit availability. Fully booked days close automatically. No event details are shared or bookings added to Google.</p>
+          <p id="sync-info" class="note"></p>
+          <button id="connect" class="button primary">Connect Google Calendar</button>
+          <button id="sync" class="button" hidden>Sync now</button>
+          <button id="disconnect" class="plain" hidden>Disconnect</button>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script src="../js/contact-config.js"></script>
+  <script src="../js/studio-dates.js"></script>
+  <script src="config.js"></script>
+  <script type="module" src="studio.js"></script>
+</body>
+</html>

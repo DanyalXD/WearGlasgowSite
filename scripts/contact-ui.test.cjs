@@ -58,3 +58,14 @@ test("edited enquiries get a new ID after a failed submission", async () => {
   const h = setup(); h.fail(); await h.submit(); h.values.message = "A different project enquiry"; await h.submit();
   assert.notEqual(h.requests[0].requestId, h.requests[1].requestId);
 });
+test("an optional preferred date is included and changing dates starts a new request", async () => {
+  const h = setup();
+  h.values.preferredDate = "2027-01-11";
+  h.fail();
+  await h.submit();
+  h.values.preferredDate = "2027-01-12";
+  await h.submit();
+  assert.equal(h.requests[0].preferredDate, "2027-01-11");
+  assert.equal(h.requests[1].preferredDate, "2027-01-12");
+  assert.notEqual(h.requests[0].requestId, h.requests[1].requestId);
+});
