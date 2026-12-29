@@ -1,3 +1,4 @@
+import { setupOverview } from "./overview.js?v=1";
 import { confirmAction, dismissConfirmation } from "./confirmation.js?v=1";
 
 const $ = id => document.getElementById(id);
@@ -17,6 +18,8 @@ function clearDashboard() {
   navigation++;
   pending.clear();
   diaryAt = inboxAt = 0;
+  overview.reset();
+  quickInvoice = false;
   invoices?.reset();
   route = "";
   $("sidebar").hidden = $("page-wait").hidden = true;
@@ -199,6 +202,7 @@ function row(item) {
       })) return;
       run(async () => {
         render(await request("decide", { id, previous: decision, decision: next }), !state);
+        overview.invalidate();
         item.decision = next;
         displayInbox();
       }, "Enquiry updated. Use Reply to contact the client.");
@@ -227,16 +231,26 @@ async function inbox(append = false) {
   displayInbox();
 }
 $("more").onclick = () => run(() => inbox(true));
-const sections = { diary: "diary", enquiries: "enquiries", invoices: "billing", settings: "preferences" };
+const sections = { home: "overview", diary: "diary", enquiries: "enquiries", invoices: "billing", settings: "preferences" };
 const menu = document.querySelector(".workspace");
 const links = [...menu.querySelectorAll("a")];
 const pending = new Map();
 let route = "", navigation = 0, invoices, diaryAt = 0, inboxAt = 0;
+const overview = setupOverview({
+  request, run,
+  composing: id => invoices?.composing(id),
+  onPayment: updated => invoices?.paymentUpdated(updated)
+});
+let quickInvoice = false;
+$("quick-invoice").onclick = () => {
+  quickInvoice = true;
+  location.hash = "invoices";
+};
 const fresh = at => at > 0 && Date.now() - at < 45000;
 
 function sectionName() {
   const name = location.hash.slice(1);
-  return Object.hasOwn(sections, name) ? name : "diary";
+  return Object.hasOwn(sections, name) ? name : "home";
 }
 
 // Keep only the current session's panels in memory. Share a pending read when
@@ -244,18 +258,20 @@ function sectionName() {
 function sectionData(name) {
   const key = name === "settings" ? "diary" : name;
   if (pending.has(key)) return pending.get(key);
+  if (key === "home" && overview.ready()) return;
   if (key === "diary" && fresh(diaryAt)) return;
   if (key === "enquiries" && fresh(inboxAt)) return;
   if (key === "invoices" && invoices?.ready()) return;
   const active = session;
   async function read() {
+    if (key === "home") return overview.load();
     if (key === "enquiries") return inbox();
     if (key === "invoices") {
       const [module, data] = await Promise.all([
-        import("./invoices.js?v=6"), request("list", {}, "studioInvoices")
+        import("./invoices.js?v=7"), request("list", {}, "studioInvoices")
       ]);
       if (active !== session) return;
-      invoices ??= module.setupInvoices({ request, run, say });
+      invoices ??= module.setupInvoices({ request, run, say, overview });
       invoices.populate(data);
       return;
     }
@@ -273,6 +289,7 @@ function sectionData(name) {
 
 async function navigate() {
   dismissConfirmation();
+  overview.closePayments();
   if (!auth?.currentUser) return;
   if ($("dashboard").inert) {
     history.replaceState(null, "", "#" + route);
@@ -280,6 +297,9 @@ async function navigate() {
   }
   const ticket = ++navigation;
   route = sectionName();
+  const createInvoice = quickInvoice && route === "invoices";
+  quickInvoice = false;
+  if (route === "home") $("quick-invoice").textContent = $("invoice-list").hidden ? "Resume invoice" : "+ New invoice";
   const name = route[0].toUpperCase() + route.slice(1);
   document.title = name + " | Wear Glasgow admin";
   say("");
@@ -298,6 +318,7 @@ async function navigate() {
     if (ticket !== navigation) return;
     $("page-wait").hidden = true;
     $("dashboard").hidden = false;
+    if (createInvoice && !$("invoice-list").hidden) $("invoice-new").click();
     if (route === "settings" && googleClientId && !state.connected) enableGoogle();
   } catch (error) {
     if (ticket !== navigation) return;
@@ -309,7 +330,7 @@ async function navigate() {
 window.addEventListener("hashchange", navigate);
 $("retry").onclick = navigate;
 $("refresh").onclick = () => run(async () => render(await request("load"), true), "Diary refreshed.");
-$("inbox-refresh").onclick = () => run(() => inbox(), "Enquiries refreshed.");
+$("inbox-refresh").onclick = () => run(async () => { await inbox(); overview.invalidate(); }, "Enquiries refreshed.");
 
 function calendarAction(action, data = {}) {
   run(async () => {
