@@ -1,3 +1,4 @@
+import { today } from "./overview.js?v=1";
 import { confirmAction } from "./confirmation.js?v=1";
 
 const $ = id => document.getElementById(id);
@@ -5,8 +6,14 @@ const invoiceDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", time
 const currency = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
 const money = value => currency.format(value / 100);
 const fields = ["business", "contact", "payment", "client", "address", "email", "issued", "supplied", "due", "notes", "vatRate", "vatNumber"];
-const statuses = { draft: "Draft", sent: "Sent" };
-const placeholders = ["client", "number", "total", "due", "issued", "supplied", "email", "business", "subtotal", "vat", "payment"];
+const statuses = { draft: "Draft", sent: "Sent", unpaid: "Unpaid", paid: "Paid", partial: "Part paid", overdue: "Overdue" };
+function paymentStatus(row, day = today()) {
+  if (row.status === "draft") return "draft";
+  if (row.paid === row.total) return "paid";
+  if (row.due < day) return "overdue";
+  return row.paid ? "partial" : "sent";
+}
+const placeholders = ["client", "number", "total", "due", "issued", "supplied", "email", "business", "subtotal", "vat", "payment", "paid", "balance"];
 function el(tag, text, className) {
   const node = document.createElement(tag);
   node.textContent = text;
@@ -29,7 +36,7 @@ function downloadFile(blob) {
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
 
-export function setupInvoices({ request, run, say }) {
+export function setupInvoices({ request, run, say, overview }) {
   const api = (action, data = {}) => request(action, data, "studioInvoices");
   const form = $("invoice-form"), mail = $("email-form"), items = $("invoice-items");
   const field = key => form.elements.namedItem(key);
@@ -65,7 +72,7 @@ export function setupInvoices({ request, run, say }) {
     mail.reset();
     clearFilters();
     for (const id of ["invoice-rows", "invoice-items", "services", "email-to", "attachment", "invoice-title",
-      "invoice-status","inv-total","inv-tax","inv-net","email-title"]) $(id).replaceChildren();
+      "invoice-status","invoice-credited","invoice-balance","inv-total","inv-tax","inv-net","email-title"]) $(id).replaceChildren();
     $("past-client").length = 1;
     loadedAt = 0;
     view("invoice-list");
@@ -103,18 +110,26 @@ export function setupInvoices({ request, run, say }) {
     $("history-active").hidden = !criteria.length && !query;
     $("history-criteria").textContent = criteria.join(" · ") || "Search results";
     let total = 0;
+    const day = today();
     for (const row of rows) {
-      if ((statusFilter && row.status !== statusFilter) || (from && row.issued < from) || (to && row.issued > to)) continue;
+      const state = paymentStatus(row, day);
+      if (statusFilter === "sent" && row.status !== "sent") continue;
+      if (statusFilter === "unpaid" && (row.status !== "sent" || row.paid)) continue;
+      if (statusFilter === "partial" && !(row.paid > 0 && row.paid < row.total)) continue;
+      if (["paid","overdue","draft"].includes(statusFilter) && state !== statusFilter) continue;
+      if ((from && row.issued < from) || (to && row.issued > to)) continue;
       if (![row.number,row.client,row.email].some(v => v.toLowerCase().includes(query))) continue;
       total += row.total;
       const button = el("button", "", "inv-record");
       const who = el("span", "");
       who.append(el("strong", row.client), el("small", row.email));
-      const status = el("span", statuses[row.status], "tag" + (row.status === "sent" ? " active" : ""));
+      const status = el("span", statuses[state], "tag " + state + (row.status === "sent" ? " active" : ""));
       const due = invoiceDate.format(new Date(row.due));
       const number = el("span", row.number);
       number.append(el("small", invoiceDate.format(new Date(row.issued))));
-      button.append(number, who, el("span", "Due " + due), status, el("strong", money(row.total)));
+      const amount = el("strong", money(row.total));
+      if (row.paid && row.paid < row.total) amount.append(el("small", money(row.total - row.paid) + " left"));
+      button.append(number, who, el("span", "Due " + due), status, amount);
       button.onclick = () => { say(""); edit(row); };
       const actions = el("button", "•••", "inv-options");
       actions.id = "options-" + row.id;
@@ -141,12 +156,15 @@ export function setupInvoices({ request, run, say }) {
   };
   function openOptions(row) {
     $("options-number").textContent = row.number;
-    $("options-client").textContent = [row.client, money(row.total), statuses[row.status]].join(" · ");
+    $("options-client").textContent = [row.client, money(row.total), statuses[paymentStatus(row)]].join(" · ");
+    $("options-pay").hidden = row.status !== "sent";
+    $("options-pay").querySelector("span").textContent = row.paid === row.total ? "View payments" : "Record payment";
     $("options-sent").hidden = row.status !== "draft";
     options.onsubmit = event => {
       event.preventDefault();
       options.close();
       switch (event.submitter.value) {
+        case "payments": overview.openPayments(row); break;
         case "sent": markSent(row, true); break;
         case "open": say(""); edit(row); break;
         case "pdf": run(() => downloadPdf(row)); break;
@@ -202,7 +220,7 @@ export function setupInvoices({ request, run, say }) {
   $("invoice-more").onclick = () => run(() => load(true));
   function newInvoice(source) {
     const prior = source || rows[0];
-    const issued = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/London" }).format(new Date());
+    const issued = today();
     edit({
       id: crypto.randomUUID(), version: 0, status: "draft",
       issued, supplied: issued, due: dueDate(issued),
@@ -264,12 +282,31 @@ export function setupInvoices({ request, run, say }) {
   }
   $("item-add").onclick = () => { add().focus(); dirty = true; totals(); };
   form.oninput = () => { dirty = true; totals(); };
+  function showBalance(row) {
+    const status = paymentStatus(row);
+    $("invoice-status").textContent = statuses[status];
+    $("invoice-status").className = "tag " + status;
+    $("invoice-settlement").hidden = row.status !== "sent";
+    if (row.status !== "sent") return;
+    $("invoice-balance").textContent = money(row.total - (row.paid || 0)) + " outstanding";
+    $("invoice-credited").textContent = money(row.paid || 0) + " received of " + money(row.total);
+    $("edit-pay").textContent = row.paid === row.total ? "View payments" : "Record payment";
+  }
+  $("edit-pay").onclick = () => overview.openPayments(current);
+  function paymentUpdated(updated) {
+    rows = rows.map(r => r.id === updated.id ? updated : r);
+    if (!$("invoice-list").hidden) renderList();
+    if (current?.id === updated.id && !$("invoice-edit").hidden) {
+      current = updated;
+      showBalance(updated);
+    }
+  }
   function edit(row) {
     current = row;
     dirty = mailDirty = false;
     const locked = row.status !== "draft";
     $("invoice-title").textContent = row.number || "New invoice";
-    $("invoice-status").textContent = statuses[row.status];
+    showBalance(row);
     $("invoice-fields").disabled = locked;
     $("invoice-save").hidden = $("draft-tip").hidden = $("item-add").hidden = locked;
     $("client-picker").hidden = locked || !rows.length;
@@ -319,6 +356,7 @@ export function setupInvoices({ request, run, say }) {
     })) return;
     await run(async () => {
       const updated = await api("markSent", reference(row));
+      overview.invalidate();
       rows = rows.map(r => r.id === updated.id ? updated : r);
       if (fromHistory) renderList();
       else edit(updated);
@@ -412,5 +450,6 @@ export function setupInvoices({ request, run, say }) {
   function ready() {
     return $("invoice-list").hidden || (loadedAt > 0 && Date.now() - loadedAt < 45000);
   }
-  return { reset, canLeave, populate, ready };
+  const composing = id => !$("invoice-email").hidden && !templateMode && current?.id === id;
+  return { reset, canLeave, populate, ready, paymentUpdated, composing };
 }

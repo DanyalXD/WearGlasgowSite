@@ -4,7 +4,7 @@ const { requireValue } = require("./studio");
 
 const defaultTemplate = {
   subject: "Invoice {{number}} from {{business}}",
-  text: "Hi {{client}},\n\nPlease find invoice {{number}} attached. The total is {{total}}, due on {{due}}.\n\nThank you,\n{{business}}"
+  text: "Hi {{client}},\n\nPlease find invoice {{number}} attached. The balance is {{balance}}, due on {{due}}.\n\nThank you,\n{{business}}"
 };
 const money = pence => (pence / 100).toLocaleString("en-GB", { style: "currency", currency: "GBP" });
 const date = key => new Date(key).toLocaleDateString("en-GB", {
@@ -67,6 +67,7 @@ function values(row) {
   return {
     number: row.number, client: row.client, email: row.email, business: row.business,
     issued: date(row.issued), due: date(row.due), supplied: date(row.supplied),
+    paid: money(row.paid || 0), balance: money(row.total - (row.paid || 0)),
     total: money(row.total), subtotal: money(row.subtotal), vat: row.includeVat ? money(row.vat) : "", payment: row.payment
   };
 }

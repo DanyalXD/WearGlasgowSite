@@ -61,7 +61,8 @@ Deploy the private endpoint from the same tested revision as the admin site with
 No billing data needs seeding. Existing rules must deny direct Firestore access to
 `websiteInvoices`, `websiteInvoiceTemplates` and `websiteStudioPrivate`. Both studio
 admins share the invoice history and number sequence. Each admin has a personal
-email template. No enquiry or mailbox data is used by this function.
+email template. Autofill uses saved invoices only. The dashboard reads enquiry
+names, dates and decisions for counts, activity and upcoming bookings.
 
 - New drafts receive the next WG number on first save. Enter the correct business
   identity, contact details, payment terms and client details before issuing.
@@ -71,15 +72,34 @@ email template. No enquiry or mailbox data is used by this function.
   loaded invoices. Load older invoices in groups of 50 when needed. New invoices
   reuse studio details. Duplicate copies a saved invoice with new dates and number.
 - Download PDF and Send invoice save edits and generate a new PDF in memory.
-  Firestore holds invoice fields and templates only. Exports downloaded to your
+  Firestore holds invoice data, payment records and templates. Exports downloaded to your
   device or added to messages are subject to your device and mail storage settings.
-- Use Email template to insert fields like `{{client}}`, `{{number}}`, `{{total}}`
-  and `{{due}}`. Check the preview before sharing. File sharing varies by device,
+- Use Email template to insert fields like `{{client}}`, `{{number}}`, `{{total}}`,
+  `{{paid}}`, `{{balance}}` and `{{due}}`. Check the preview before sharing. File sharing varies by device,
   so check the recipient, subject, message and attachment in your email app.
   Open the .eml draft in a compatible mail app, or download the PDF and attach it
   manually if needed. The website never sends mail on your behalf for invoices.
   Choose **Mark as sent** in the editor or the draft’s three-dot menu in
   Invoice history. Confirming locks the invoice against edits without sending mail.
+
+## Dashboard and payments
+
+- **Home** shows the last six months of payments by date received in Glasgow.
+  Select a month to see its total. Outstanding includes all sent invoices with a
+  balance. Overdue is the portion still due after the due date. Drafts are excluded.
+  Use Refresh to pick up another admin’s changes immediately.
+- The dashboard shows up to five unpaid balances in due-date order and five
+  approved bookings from today onwards. Enquiry counts cover the current month.
+  Recent activity combines this month’s enquiries with invoice and payment events.
+- Select a balance or choose **Invoices → ••• → Record payment**. Enter the
+  amount received, date and method. A deposit or part payment leaves the rest
+  outstanding. This is a manual record. No money moves and no email is sent.
+- Use **Void** in the payment history to correct an entry, then add the correct
+  amount. The original record and correction stay on the invoice in Firestore.
+  A void removes the entry from totals and does not issue a refund.
+- Download a fresh PDF or prepare a new email to show an updated balance.
+  Existing email templates keep their wording. Use `{{balance}}` for the amount
+  still due and `{{total}}` for the original invoice total.
 
 ## Install Wear Studio
 

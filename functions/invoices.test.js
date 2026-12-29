@@ -120,3 +120,63 @@ test("invoice endpoint refuses unsigned requests before touching the database", 
   await handler({method:"POST", get:k=>k==="origin"?"https://wearglasgow.co.uk":"",is:()=>true,body:{action:"list"}}, result);
   assert.equal(result.code,401);
 });
+
+test("payment entries are versioned, cannot overpay and can be corrected without editing a sent invoice", async () => {
+  const db = database();
+  const draft = await save(db);
+  const action = (version, data) => invoiceAction(db, { id: draft.id, version, ...data }, "alice");
+  const deposit = { action:"recordPayment", date:"2020-01-01", amount:1000, method:"Cash" };
+  await assert.rejects(action(1, deposit), {status:409});
+  await action(1, {action:"markSent"});
+  for (const change of [{amount:0},{amount:-1},{amount:1.2},{amount:"1000"},{amount:3384},
+    {date:"2025-02-29"},{date:"2999-01-01"},{method:"invalid"}]) {
+    await assert.rejects(action(2, {...deposit,...change}), {status:400});
+  }
+  const partial = await action(2, deposit);
+  assert.equal(partial.paid,1000);
+  assert.equal(values(partial).balance,"£23.83");
+  assert.equal(partial.payments[0].recordedBy,"alice");
+  await assert.rejects(action(2, deposit), {status:409});
+  await assert.rejects(action(3, {...deposit,amount:2384}), {status:400});
+  const full = await action(3, {...deposit,amount:2383,method:"Card"});
+  assert.equal(full.paid,3383);
+  assert.equal(values(full).balance,"£0.00");
+  assert.equal(full.status,"sent");
+  await assert.rejects(action(4, deposit), {status:400});
+  const voidFirst = {action:"voidPayment",paymentId:partial.payments[0].id};
+  const fixed = await action(4,voidFirst);
+  assert.equal(fixed.paid,2383);
+  assert.equal(fixed.payments[0].voidedBy,"alice");
+  assert.equal(fixed.payments.length,2);
+  assert.equal(fixed.total,draft.total);
+  await assert.rejects(action(5,voidFirst), {status:409});
+  assert.deepEqual(await action(5,{action:"paymentHistory"}),fixed);
+  assert.match((await action(5,{action:"compose"})).text,/£10.00/);
+  await assert.rejects(action(5,{action:"save",invoice:sample}), {status:409});
+});
+
+test("dashboard uses Glasgow months, excludes voids, counts all open invoices and approved dates only", () => {
+  const { summarise } = require("./studio-overview");
+  const invoices = Array.from({length:55}, (_,i) => ({
+    total:1000, due:i===0?"2026-05-31":"2026-06-01",client:"Sample",number:String(i)
+  }));
+  invoices[0].paid=250;
+  invoices[0].payments=[{date:"2026-05-29",amount:250,recordedAt:1}];
+  invoices[1].paid=1000;
+  invoices[1].payments=[{date:"2026-06-01",amount:1000,recordedAt:2},{date:"2026-06-01",amount:100,voidedAt:3}];
+  const summary=summarise(invoices, [
+    {decision:"approved",preferredDate:"2026-06-01",name:"Today"},
+    {decision:"approved",preferredDate:"2026-05-31"},
+    {decision:"cancelled",preferredDate:"2026-06-02"}
+  ], ["2026-05-31T23:05Z","2026-05-31T22:55Z"].map(t=>({createdAt:{toMillis:()=>Date.parse(t)}})), "2026-06-01");
+  assert.equal(summary.received,1000);
+  assert.equal(summary.months.at(-2).amount,250);
+  assert.equal(summary.openCount,54);
+  assert.equal(summary.outstanding,53750);
+  assert.equal(summary.overdue,750);
+  assert.equal(summary.open.length,5);
+  assert.equal(summary.open[0].balance,750);
+  assert.equal(summary.newEnquiries,1);
+  assert.equal(summary.bookingCount,1);
+  assert.equal(summary.upcoming[0].name,"Today");
+});

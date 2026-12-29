@@ -23,7 +23,9 @@
   <link rel="stylesheet" href="../css/style.css">
   <link rel="stylesheet" href="../css/dates.css">
   <link rel="stylesheet" href="studio.css?v=5">
-  <link rel="stylesheet" href="invoices.css?v=6">
+  <link rel="stylesheet" href="invoices.css?v=7">
+  <link rel="stylesheet" href="overview.css?v=1">
+  <link rel="modulepreload" href="overview.js?v=1">
   <link rel="stylesheet" href="confirmation.css?v=1">
 </head>
 <body>
@@ -31,6 +33,7 @@
   <aside id="sidebar" hidden>
     <div class="identity"><a class="brand" href="../" aria-label="Wear Glasgow home"><img src="../images/mstile-310x150.png" width="558" height="270" alt="Wear Glasgow"></a><span class="eyebrow">Studio admin</span></div>
     <nav class="workspace" aria-label="Studio sections">
+        <a id="home-tab" href="#home"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-8h-4v8H4a1 1 0 0 1-1-1z"/></svg>Home</a>
         <a id="diary-tab" href="#diary"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg>Diary</a>
         <a id="enquiries-tab" href="#enquiries"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 14 6 4h12l3 10v6H3zM3 14h5l2 3h4l2-3h5"/></svg>Enquiries</a>
         <a id="invoice-tab" href="#invoices"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h6m-6 4h2"/></svg>Invoices</a>
@@ -62,6 +65,42 @@
       <button type="button" class="plain" id="retry" hidden>Try again</button>
     </div>
     <div id="dashboard" hidden>
+      <section id="overview" hidden>
+        <div class="row title">
+          <div><h1>Overview</h1><p class="subline" id="overview-date"></p></div>
+          <div class="row tools">
+            <button class="icon-button" id="overview-refresh" aria-label="Refresh dashboard" title="Refresh dashboard"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button>
+            <button class="button primary" id="quick-invoice">+ New invoice</button>
+          </div>
+        </div>
+        <div class="overview-top">
+          <section class="card cash-card">
+            <div class="row"><h2>Payments received</h2><span id="cash-period"></span></div>
+            <strong id="cash-total"></strong>
+            <div id="cash-bars" role="group" aria-label="Payments by month"></div>
+          </section>
+          <div class="overview-stats">
+            <button class="jump-balances"><span>Outstanding</span><strong id="open-total"></strong><small id="open-caption"></small></button>
+            <button class="jump-balances"><span>Overdue</span><strong id="late-total"></strong><small id="late-caption"></small></button>
+            <a href="#diary"><span>Bookings ↗</span><strong id="bookings-total"></strong><small>Today &amp; upcoming</small></a>
+            <a href="#enquiries"><span>Enquiries ↗</span><strong id="new-total"></strong><small>This month</small></a>
+          </div>
+        </div>
+        <div class="panels overview-lists">
+          <section class="card" id="balances" tabindex="-1">
+            <div class="row"><h2>Awaiting payment</h2><a class="plain" href="#invoices">Invoices</a></div>
+            <div id="unpaid-list"></div>
+          </section>
+          <section class="card">
+            <div class="row"><h2>Studio bookings</h2><a class="plain" href="#diary">Diary</a></div>
+            <div id="booking-list"></div>
+          </section>
+        </div>
+        <section class="card recent-card">
+          <h2>Recent activity</h2>
+          <div id="activity-list"></div>
+        </section>
+      </section>
       <div id="diary" hidden>
         <div class="row title">
           <div><h1>Studio <em>diary</em></h1><p class="subline" id="today"></p></div>
@@ -182,7 +221,7 @@
                 </button>
               </div>
               <div id="history-options" hidden>
-                <label>Status<select id="invoice-filter"><option value="">All invoices</option><option value="draft">Draft</option><option value="sent">Sent</option></select></label>
+                <label>Status<select id="invoice-filter"><option value="">All invoices</option><option value="draft">Draft</option><option value="sent">All sent</option><option value="unpaid">Unpaid</option><option value="partial">Part paid</option><option value="paid">Paid</option><option value="overdue">Overdue</option></select></label>
                 <label>Issued from<input type="date" id="invoice-from"></label>
                 <label>Issued to<input type="date" id="invoice-to"></label>
               </div>
@@ -208,6 +247,10 @@
                 <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
                 Mark as sent
               </button>
+              <button value="payments" id="options-pay" hidden>
+                <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>
+                <span>Record payment</span>
+              </button>
               <button value="open">
                 <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h6m-6 4h2"/></svg>
                 Open invoice
@@ -229,6 +272,10 @@
             <div class="row"><span id="invoice-status" class="tag"></span>
               <button type="button" class="plain" id="invoice-back">All invoices</button>
             </div>
+          </div>
+          <div class="row card invoice-settlement" hidden id="invoice-settlement">
+            <div><strong id="invoice-balance"></strong><p id="invoice-credited"></p></div>
+            <button id="edit-pay" class="button primary">Record payment</button>
           </div>
           <form id="invoice-form" autocomplete="off">
             <fieldset id="invoice-fields">
@@ -272,7 +319,7 @@
                   <div class="inv-totals">
                     <div class="row">Subtotal <output id="inv-net"></output></div>
                     <div class="row" id="vat-line">VAT <output id="inv-tax"></output></div>
-                    <div class="row">Total due <strong id="inv-total"></strong></div>
+                    <div class="row">Invoice total <strong id="inv-total"></strong></div>
                   </div>
                 </div>
               </section>
@@ -329,6 +376,24 @@
         </div>
       </template>
     </div>
+    <dialog id="payments" aria-labelledby="pay-title">
+      <div class="row"><h2 id="pay-title">Payments</h2><button class="icon-button" id="pay-close" aria-label="Close payments"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <p id="pay-client"></p>
+      <div class="pay-totals"><span>Total<strong id="pay-total"></strong></span><span>Paid<strong id="pay-paid"></strong></span><span>Balance<strong id="pay-balance"></strong></span></div>
+      <form id="pay-form" autocomplete="off">
+        <div class="pair">
+          <label>Amount (£)<input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required></label>
+          <label>Date received<input name="date" type="date" min="1900-01-01" required></label>
+        </div>
+        <label>Method<select name="method" required>
+          <option value="">Choose how you were paid</option>
+          <option>Bank transfer</option><option>Cash</option><option>Card</option><option>Other</option>
+        </select></label>
+        <p class="note">Enter a deposit, part payment or the full balance. This records money already received.</p>
+        <button class="button primary" id="pay-submit">Record payment</button>
+      </form>
+      <div id="pay-history"></div>
+    </dialog>
     <dialog id="preview" class="card" aria-labelledby="preview-title">
       <div class="row">
         <h2 id="preview-title">Customer preview</h2>
@@ -342,6 +407,6 @@
   <script src="../js/contact-config.js"></script>
   <script src="../js/studio-dates.js"></script>
   <script src="config.js"></script>
-  <script type="module" src="studio.js?v=6"></script>
+  <script type="module" src="studio.js?v=7"></script>
 </body>
 </html>

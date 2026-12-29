@@ -1,7 +1,8 @@
 "use strict";
 const { requireValue } = require("./studio");
 const { normalise, defaultTemplate, emailFields, fillTemplate, values } = require("./invoice-data");
-const { invoicePdf } = require("./invoice-pdf");
+const { applyPayment, overview } = require("./studio-overview");
+const invoicePdf = row => require("./invoice-pdf").invoicePdf(row);
 const { ContactError } = require("./contact");
 
 const idPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
@@ -48,6 +49,7 @@ async function emailDraft(row, message) {
   return { draft: draft.message.toString("base64") };
 }
 async function invoiceAction(db, body, uid) {
+  if (body.action === "dashboard") return overview(db);
   const invoices = db.collection("websiteInvoices");
   const templateRef = db.collection("websiteInvoiceTemplates").doc(uid);
   if (body.action === "list") {
@@ -62,7 +64,7 @@ async function invoiceAction(db, body, uid) {
   if (body.action === "template") return (await templateRef.get()).data() || defaultTemplate;
   if (body.action === "saveTemplate") {
     const template = emailFields(body.template);
-    const placeholders = ["number", "client", "email", "business", "issued", "due", "supplied", "total", "subtotal", "vat", "payment"];
+    const placeholders = ["number", "client", "email", "business", "issued", "due", "supplied", "total", "subtotal", "vat", "payment", "paid", "balance"];
     fillTemplate(template, Object.fromEntries(placeholders.map(k => [k, k])));
     requireValue(!template.subject.includes("{{payment}}"), "Put payment instructions in the message only.");
     await templateRef.set(template);
@@ -71,11 +73,23 @@ async function invoiceAction(db, body, uid) {
   requireValue(typeof body.id === "string" && idPattern.test(body.id));
   const ref = invoices.doc(body.id);
   if (body.action === "save") return save(db, ref, body, uid);
+  if (body.action === "paymentHistory") {
+    const row = (await ref.get()).data();
+    requireValue(row?.status === "sent", "Refresh the dashboard to see the latest invoices.", 409);
+    return row;
+  }
+  if (body.action === "recordPayment" || body.action === "voidPayment") {
+    return db.runTransaction(async tx => {
+      const updated = applyPayment(current(await tx.get(ref), body.version), body, uid);
+      tx.set(ref, updated);
+      return updated;
+    });
+  }
   if (body.action === "markSent") {
     return db.runTransaction(async tx => {
       const row = current(await tx.get(ref), body.version);
       requireValue(row.status === "draft", conflict, 409);
-      const updated = { ...row, version: row.version + 1, status: "sent", updatedAt: Date.now(), updatedBy: uid };
+      const updated = { ...row, version: row.version + 1, status: "sent", sentAt: Date.now(), updatedAt: Date.now(), updatedBy: uid };
       tx.set(ref, updated);
       return updated;
     });
