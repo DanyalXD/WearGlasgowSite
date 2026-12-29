@@ -29,6 +29,26 @@
     menuToggle.hidden = false;
   }
 
+  const controls = document.querySelector(".gallery-controls");
+  if (controls) {
+    const photos = document.querySelectorAll(".hero-media img");
+    const [previous, next] = controls.querySelectorAll("button");
+    const counter = controls.querySelector(".counter span");
+    const announcement = controls.querySelector("[role=status]");
+    let current = 0;
+    const changePhoto = (step) => {
+      photos[current].hidden = true;
+      current = (current + step + photos.length) % photos.length;
+      photos[current].hidden = false;
+      counter.textContent = String(current + 1).padStart(2, "0");
+      controls.style.setProperty("--position", `${current * 100}%`);
+      announcement.textContent = `Photo ${current + 1} of ${photos.length}. ${photos[current].alt}`;
+    };
+    previous.addEventListener("click", () => changePhoto(-1));
+    next.addEventListener("click", () => changePhoto(1));
+    controls.hidden = false;
+  }
+
   const form = document.getElementById("contact-form");
   if (!form) return;
   const button = form.querySelector("button[type=submit]");
