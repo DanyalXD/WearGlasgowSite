@@ -105,6 +105,7 @@ h1 { font-size: clamp(50px, 5.05vw, 108px); margin: 32px auto; }
 
 /* Services */
 .services h2 {
+  color: #000;
   position: relative;
   isolation: isolate;
   padding: var(--spacing) var(--gutter) calc(var(--spacing) * .65);
@@ -117,10 +118,9 @@ h1 { font-size: clamp(50px, 5.05vw, 108px); margin: 32px auto; }
   inset: 0 0 -52px;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 7.6em 2.25em at 50% 43%, white 62%, transparent 100%),
-    linear-gradient(to top, white, transparent 38%),
-    url("../images/studio-wall.webp") center top / clamp(360px, 48vw, 680px) auto repeat;
-  opacity: .4;
+    linear-gradient(to top, white, transparent 52px),
+    url("../images/studio-wall.webp") center top / clamp(432px, 57.6vw, 816px) auto repeat;
+  opacity: .32;
 }
 .service-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5vw; }
 .service-grid article { display: grid; grid-template-rows: auto 1fr; }
