@@ -5,19 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
-  <title>Studio diary | Wear Glasgow</title>
+  <title>Studio admin | Wear Glasgow</title>
   <link rel="icon" href="../images/favicon-32x32.png">
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://us-central1-wearglasgow.cloudfunctions.net" crossorigin>
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js">
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js">
+  <link rel="preload" href="../fonts/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../css/style.css">
   <link rel="stylesheet" href="../css/dates.css">
-  <link rel="stylesheet" href="studio.css">
-  <link rel="stylesheet" href="invoices.css">
+  <link rel="stylesheet" href="studio.css?v=4">
+  <link rel="stylesheet" href="invoices.css?v=4">
 </head>
 <body>
-  <header>
-    <a class="brand" href="../" aria-label="Wear Glasgow home"><img src="../images/favicon-196x196.png" width="196" height="196" alt="Wear Glasgow"></a>
-    <span class="eyebrow">Studio admin</span>
-    <button class="plain" id="logout" hidden>Sign out</button>
-  </header>
+  <header class="signed-out" id="login-bar"><a class="brand" href="../" aria-label="Wear Glasgow home"><img src="../images/mstile-310x150.png" width="558" height="270" alt="Wear Glasgow"></a><span class="eyebrow">Studio admin</span></header>
+  <aside id="sidebar" hidden>
+    <div class="identity"><a class="brand" href="../" aria-label="Wear Glasgow home"><img src="../images/mstile-310x150.png" width="558" height="270" alt="Wear Glasgow"></a><span class="eyebrow">Studio admin</span></div>
+    <nav class="workspace" aria-label="Studio sections">
+        <a id="diary-tab" href="#diary"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg>Diary</a>
+        <a id="enquiries-tab" href="#enquiries"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 14 6 4h12l3 10v6H3zM3 14h5l2 3h4l2-3h5"/></svg>Enquiries</a>
+        <a id="invoice-tab" href="#invoices"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h6m-6 4h2"/></svg>Invoices</a>
+        <a id="settings-tab" href="#settings"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h3m4 0h11M3 17h11m4 0h3"/><circle cx="8" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/></svg>Settings</a>
+    </nav>
+    <div class="account">
+      <a href="../" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5H4v15h15v-8M10 14 21 3m-8 0h8v8"/></svg>View website</a>
+      <span id="user-label"></span>
+      <button id="logout"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></svg>Sign out</button>
+    </div>
+  </aside>
   <main>
     <p id="feedback" role="status" aria-live="polite"></p>
     <form class="card login" id="login">
@@ -33,50 +48,61 @@
         Sign in with Google
       </button>
     </form>
+    <div id="page-wait" role="status" hidden>
+      <span id="load-label"></span>
+      <button type="button" class="plain" id="retry" hidden>Try again</button>
+    </div>
     <div id="dashboard" hidden>
-      <nav class="workspace" aria-label="Studio sections">
-        <button id="diary-tab" aria-pressed="true">Diary</button>
-        <button id="invoice-tab" aria-pressed="false">Invoices</button>
-      </nav>
-      <div id="diary">
-      <div class="row title">
-        <h1>Studio <em>diary</em></h1>
-        <button id="refresh" class="button">Refresh</button>
-      </div>
-      <div class="panels">
-        <section class="card">
-          <div class="row">
-            <h2>Availability</h2>
-            <button class="plain" id="preview-button" aria-haspopup="dialog">Preview</button>
+      <div id="diary" hidden>
+        <div class="row title">
+          <div><h1>Studio <em>diary</em></h1><p class="subline" id="today"></p></div>
+          <div class="row tools">
+            <button id="refresh" title="Refresh diary" aria-label="Refresh diary" class="icon-button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button>
+            <button class="button" id="preview-button" aria-haspopup="dialog"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>Preview</button>
           </div>
-          <div class="row visibility">
-            <div>
-              <strong id="visibility-label">Customer calendar</strong>
-              <p id="visibility-note"></p>
-            </div>
-            <button type="button" id="publication" role="switch" aria-checked="false"
-              aria-labelledby="visibility-label" aria-describedby="visibility-note">Off</button>
-          </div>
-          <div class="calendar" id="diary-calendar"></div>
-          <form id="edit">
+        </div>
+        <div class="panels diary-grid">
+          <section class="card dates-card" aria-label="Studio availability">
+            <div class="calendar" id="diary-calendar"></div>
+          </section>
+          <div class="diary-side">
+            <form id="edit" class="card">
+              <h2>Edit availability</h2>
             <div class="pair">
               <label>From<input required type="date" name="from"></label>
               <label>Through<input required type="date" name="to"></label>
             </div>
-            <p class="note" id="effective"></p>
+
             <div class="row">
-              <select name="status" aria-label="Date availability">
+              <label>Availability<select name="status">
                 <option value="default">Usual hours</option>
                 <option value="available">Available</option>
                 <option value="limited">Limited</option>
                 <option value="closed">Unavailable</option>
-              </select>
-              <button class="button primary">Apply</button>
+              </select></label>
+              <p class="note" id="effective"></p>
+              <button class="button primary">Apply changes</button>
             </div>
-          </form>
-        </section>
-        <section class="card">
-          <div class="row"><h2>Enquiries</h2>
+            </form>
+            <section class="card row visibility">
+              <div>
+                <strong id="visibility-label">Customer calendar</strong>
+                <p id="visibility-note"></p>
+              </div>
+              <button type="button" id="publication" role="switch" aria-checked="false"
+                aria-labelledby="visibility-label" aria-describedby="visibility-note">Off</button>
+            </section>
+          </div>
+        </div>
+      </div>
+      <section id="enquiries" hidden>
+        <div class="row title">
+          <h1>Enquiries</h1>
+          <button class="icon-button" id="inbox-refresh" title="Refresh enquiries" aria-label="Refresh enquiries"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button>
+        </div>
+        <div class="card inbox-card">
+          <div class="row inbox-tools">
+            <input type="search" id="inbox-search" aria-label="Search enquiries" placeholder="Search by name, email or message">
             <select id="filter" aria-label="Filter enquiries">
               <option value="">All</option><option>Pending</option><option>Approved</option>
               <option>Declined</option><option>Completed</option><option>Cancelled</option>
@@ -85,7 +111,11 @@
           <p class="note">Approving a request closes that day. Use Reply to email the client.</p>
           <div id="inbox"></div>
           <button class="plain" id="more" hidden>Load older enquiries</button>
-        </section>
+        </div>
+      </section>
+      <section id="preferences" hidden>
+        <div class="row title"><h1>Studio <em>settings</em></h1></div>
+        <div class="panels">
         <form class="card" id="settings">
           <h2>Studio hours</h2>
           <fieldset><legend>Working days · Glasgow time</legend><div id="weekdays"></div></fieldset>
@@ -100,16 +130,16 @@
           <div class="row"><h2>Google Calendar</h2><span class="tag" id="connection"></span></div>
           <p class="note">Optionally check the studio’s primary calendar every 15 minutes. Busy hours limit availability. Fully booked days close automatically. No event details are shared or bookings added to Google.</p>
           <p id="sync-info" class="note"></p>
-          <button id="connect" class="button primary">Connect Google Calendar</button>
+          <button id="connect" class="button primary" disabled>Connect Google Calendar</button>
           <button id="sync" class="button" hidden>Sync now</button>
           <button id="disconnect" class="plain" hidden>Disconnect</button>
         </section>
-      </div>
-      </div>
+        </div>
+      </section>
       <div id="billing" hidden>
         <section id="invoice-list">
           <div class="title row">
-            <h1>Studio <em>invoices</em></h1>
+            <h1>Invoices</h1>
             <div class="row">
               <button id="template-open" class="plain">Email template</button>
               <button class="button primary" id="invoice-new">+ New invoice</button>
@@ -251,6 +281,6 @@
   <script src="../js/contact-config.js"></script>
   <script src="../js/studio-dates.js"></script>
   <script src="config.js"></script>
-  <script type="module" src="studio.js?v=invoices"></script>
+  <script type="module" src="studio.js?v=4"></script>
 </body>
 </html>

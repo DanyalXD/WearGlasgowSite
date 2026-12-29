@@ -1,9 +1,9 @@
-import { setupInvoices } from "./invoices.js";
 const $ = id => document.getElementById(id);
 const { apiKey, googleClientId } = window.WEAR_STUDIO;
 const { dateLabel, calendar } = window.studioDates;
 const edit = $("edit"), settings = $("settings");
-let auth, sdk, state, items = [], cursor, session = 0;
+const receivedDate = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London" });
+let auth, sdk, state, draw, items = [], cursor, session = 0;
 const field = (form, name) => form.elements.namedItem(name);
 function say(message, error = false) {
   $("feedback").textContent = message;
@@ -11,11 +11,26 @@ function say(message, error = false) {
 }
 function clearDashboard() {
   session++;
-  invoices.reset();
+  navigation++;
+  pending.clear();
+  diaryAt = inboxAt = 0;
+  invoices?.reset();
+  route = "";
+  $("sidebar").hidden = $("page-wait").hidden = true;
+  $("login-bar").hidden = false;
+  $("dashboard").inert = menu.inert = false;
+  $("user-label").textContent = $("sync-info").textContent = "";
+  $("inbox-search").value = $("filter").value = "";
+  draw = calendar($("diary-calendar"), selectDay, true);
+  $("effective").textContent = "";
+  showVisibility(false);
+  edit.reset();
+  settings.reset();
+  document.title = "Studio admin | Wear Glasgow";
   $("preview").close();
   $("preview-calendar").replaceChildren();
   $("preview-date").textContent = "";
-  $("dashboard").hidden = $("logout").hidden = true;
+  $("dashboard").hidden = true;
   $("login").hidden = false;
   $("inbox").replaceChildren();
   items = [];
@@ -32,16 +47,19 @@ async function request(action, data = {}, endpoint = "studioAdmin") {
   });
   if (session !== active) throw new Error("Session changed.");
   if (res.status === 401 || res.status === 403) {
+    const message = res.status === 401 ? "Please sign in again." : "This account does not have studio access.";
     await sdk.signOut(auth);
-    throw new Error(res.status === 401 ? "Please sign in again." : "This account does not have studio access.");
+    say(message, true);
+    throw new Error(message);
   }
   const result = await res.json();
+  if (session !== active) throw new Error("Session changed.");
   if (!res.ok) throw new Error(result.message || "Please try again.");
   return result;
 }
 async function run(task, message = "") {
   const active = session;
-  $("dashboard").inert = true;
+  $("dashboard").inert = menu.inert = true;
   say("Working…");
   try {
     await task();
@@ -50,16 +68,15 @@ async function run(task, message = "") {
     if (active === session || !auth?.currentUser)
       say(error instanceof TypeError || error instanceof SyntaxError || error.name === "TimeoutError"
         ? "Could not reach the studio. Refresh to check for changes." : error.message, true);
-  } finally { $("dashboard").inert = false; }
+  } finally { if (session === active) $("dashboard").inert = menu.inert = false; }
 }
 function selectDay(key) {
   field(edit,"from").value = field(edit,"to").value = key;
   field(edit,"to").min = key;
   field(edit,"status").value = state.overrides[key] || "default";
   $("effective").textContent = state.reserved.includes(key) ? "Reserved by an approved enquiry. Cancel it to reopen this date."
-    : "Effective status · " + (state.days[key] === "closed" ? "Unavailable" : state.days[key]) + ". Notice and calendar limits still apply.";
+    : dateLabel(key, { day: "numeric", month: "short" }) + " is " + (state.days[key] === "closed" ? "unavailable" : state.days[key]) + " with current settings.";
 }
-const draw = calendar($("diary-calendar"), selectDay, true);
 $("preview-button").onclick = () => {
   const preview = calendar($("preview-calendar"), key => {
     $("preview-date").textContent = dateLabel(key) + (state.days[key] === "limited" ? " · Limited" : "");
@@ -70,7 +87,7 @@ $("preview-button").onclick = () => {
 };
 $("preview-close").onclick = () => $("preview").close();
 function showVisibility(published) {
-  state.published = published;
+  if (state) state.published = published;
   $("publication").setAttribute("aria-checked", String(published));
   $("publication").textContent = published ? "On" : "Off";
   $("visibility-note").textContent = published ? "Visible on the website" : "Hidden from the website";
@@ -101,6 +118,10 @@ for (let i = 0; i <= 24; i++) {
 }
 function render(result, resetSettings = false) {
   state = result;
+  diaryAt = Date.now();
+  $("today").textContent = new Date().toLocaleDateString("en-GB", {
+    timeZone: "Europe/London", weekday: "long", day: "numeric", month: "long", year: "numeric"
+  });
   const keys = Object.keys(state.days);
   const selected = field(edit,"from").value;
   for (const name of ["from","to"]) {
@@ -118,7 +139,7 @@ function render(result, resetSettings = false) {
   $("connection").classList.toggle("active", state.connected);
   $("sync").hidden = $("disconnect").hidden = !state.connected;
   $("connect").hidden = state.connected;
-  $("connect").disabled = !googleClientId;
+  $("connect").disabled = !googleReady;
   $("sync-info").textContent = state.connected ?
     state.syncError || state.stale ? "Calendar needs attention. Sync now or disconnect and reconnect."
       : "Last checked " + new Date(state.syncedAt).toLocaleString("en-GB", { timeZone: "Europe/London" }) + " · Glasgow"
@@ -144,10 +165,11 @@ function node(tag, text, style = "") {
 function row(item) {
   const { name, email, phone, message, decision, preferredDate, received, id } = item;
   const entry = node("details", "");
+  entry.dataset.decision = decision;
   const summary = node("summary", "");
   const headline = node("span", "", "row");
   headline.append(node("strong",name), node("span",decision[0].toUpperCase()+decision.slice(1),"tag"));
-  const receivedOn = new Date(received).toLocaleDateString("en-GB", { timeZone: "Europe/London" });
+  const receivedOn = receivedDate.format(received);
   summary.append(headline, node("small", preferredDate ? "Requested · " + dateLabel(preferredDate) : "General enquiry · " + receivedOn));
   entry.append(summary, node("p",message), node("p",[email,phone].filter(Boolean).join(" · ")));
   if (preferredDate) entry.append(node("small", "Received " + receivedOn));
@@ -161,7 +183,7 @@ function row(item) {
     button.onclick = () => {
       if (!confirm(label + " for " + name + "? This changes the diary only. Email the client separately.")) return;
       run(async () => {
-        render(await request("decide", { id, previous: decision, decision: next }));
+        render(await request("decide", { id, previous: decision, decision: next }), !state);
         item.decision = next;
         displayInbox();
       }, "Enquiry updated. Use Reply to contact the client.");
@@ -174,40 +196,126 @@ function row(item) {
 }
 function displayInbox() {
   const filter = $("filter").value.toLowerCase();
-  const visible = items.filter(i => !filter || i.decision === filter);
+  const search = $("inbox-search").value.trim().toLowerCase();
+  const visible = items.filter(i => (!filter || i.decision === filter) &&
+    (!search || [i.name, i.email, i.message].some(v => v.toLowerCase().includes(search))));
   $("inbox").replaceChildren(...visible.map(row));
   if (!visible.length) $("inbox").append(node("p",cursor ? "Load older enquiries to see more." : "No matching enquiries.", "note"));
   $("more").hidden = !cursor;
 }
-$("filter").onchange = displayInbox;
+$("filter").onchange = $("inbox-search").oninput = displayInbox;
 async function inbox(append = false) {
   const result = await request("inbox", { cursor: append ? cursor : null });
+  if (!append) inboxAt = Date.now();
   items = append ? items.concat(result.enquiries) : result.enquiries;
   cursor = result.next;
   displayInbox();
 }
 $("more").onclick = () => run(() => inbox(true));
-async function load() {
-  const result = await request("load");
-  await inbox();
-  render(result, true);
-  $("dashboard").hidden = false;
+const sections = { diary: "diary", enquiries: "enquiries", invoices: "billing", settings: "preferences" };
+const menu = document.querySelector(".workspace");
+const links = [...menu.querySelectorAll("a")];
+const pending = new Map();
+let route = "", navigation = 0, invoices, diaryAt = 0, inboxAt = 0;
+const fresh = at => at > 0 && Date.now() - at < 45000;
+
+function sectionName() {
+  const name = location.hash.slice(1);
+  return Object.hasOwn(sections, name) ? name : "diary";
 }
-$("refresh").onclick = () => run(load, "Diary refreshed.");
+
+// Keep only the current session's panels in memory. Share a pending read when
+// switching between diary and settings, which both use the same schedule.
+function sectionData(name) {
+  const key = name === "settings" ? "diary" : name;
+  if (pending.has(key)) return pending.get(key);
+  if (key === "diary" && fresh(diaryAt)) return;
+  if (key === "enquiries" && fresh(inboxAt)) return;
+  if (key === "invoices" && invoices?.ready()) return;
+  const active = session;
+  async function read() {
+    if (key === "enquiries") return inbox();
+    if (key === "invoices") {
+      const [module, data] = await Promise.all([
+        import("./invoices.js?v=4"), request("list", {}, "studioInvoices")
+      ]);
+      if (active !== session) return;
+      invoices ??= module.setupInvoices({ request, run, say });
+      invoices.populate(data);
+      return;
+    }
+    // An enquiry decision can return a newer schedule during this read.
+    const previous = state;
+    const result = await request("load");
+    if (state === previous) render(result, true);
+  }
+  const task = read().finally(() => {
+    if (pending.get(key) === task) pending.delete(key);
+  });
+  pending.set(key, task);
+  return task;
+}
+
+async function navigate() {
+  if (!auth?.currentUser) return;
+  if ($("dashboard").inert) {
+    history.replaceState(null, "", "#" + route);
+    return;
+  }
+  const ticket = ++navigation;
+  route = sectionName();
+  const name = route[0].toUpperCase() + route.slice(1);
+  document.title = name + " | Wear Glasgow admin";
+  say("");
+  for (const link of links) {
+    if (link.hash === "#" + route) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  $("dashboard").hidden = true;
+  $("page-wait").hidden = false;
+  $("retry").hidden = true;
+  $("load-label").textContent = "Loading " + route + "…";
+  for (const [key, id] of Object.entries(sections)) $(id).hidden = key !== route;
+  window.scrollTo({top: 0, behavior: "instant"});
+  try {
+    await sectionData(route);
+    if (ticket !== navigation) return;
+    $("page-wait").hidden = true;
+    $("dashboard").hidden = false;
+    if (route === "settings" && googleClientId && !state.connected) enableGoogle();
+  } catch (error) {
+    if (ticket !== navigation) return;
+    $("load-label").textContent = "Couldn’t load " + route + ".";
+    $("retry").hidden = false;
+    say(error.message, true);
+  }
+}
+window.addEventListener("hashchange", navigate);
+$("retry").onclick = navigate;
+$("refresh").onclick = () => run(async () => render(await request("load"), true), "Diary refreshed.");
+$("inbox-refresh").onclick = () => run(() => inbox(), "Enquiries refreshed.");
+
 function calendarAction(action, data = {}) {
   run(async () => {
     await request(action, data, "studioCalendar");
     render(await request("load"));
+    if (!state.connected && googleClientId) enableGoogle();
   }, action === "disconnect" ? "Disconnected. The saved calendar token was removed." : "Calendar synchronised.");
 }
 $("disconnect").onclick = () => {
   if (confirm("Disconnect the calendar for the entire studio and remove its busy dates?")) calendarAction("disconnect");
 };
 $("sync").onclick = () => calendarAction("sync");
+let googleReady = false, googleLoading = false;
 function enableGoogle() {
+  if (googleReady || googleLoading) return;
+  googleLoading = true;
   const script = document.createElement("script");
   script.src = "https://accounts.google.com/gsi/client";
   script.onload = () => {
+    googleReady = true;
+    googleLoading = false;
+    $("connect").disabled = false;
     $("connect").onclick = () => {
       const active = session;
       window.google.accounts.oauth2.initCodeClient({
@@ -222,16 +330,21 @@ function enableGoogle() {
       }).requestCode();
     };
   };
-  script.onerror = () => say("Could not load Google Calendar sign-in. Refresh to retry.", true);
+  script.onerror = () => {
+    googleLoading = false;
+    if (route === "settings") say("Could not load Google Calendar sign-in. Reopen Settings to retry.", true);
+  };
   document.head.append(script);
 }
 async function start() {
   if (!apiKey) return say("Firebase sign-in needs the Wear Glasgow web app configuration.", true);
-  const { initializeApp } = await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js");
-  sdk = await import("https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js");
+  const [{ initializeApp }, authModule] = await Promise.all([
+    import("https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js"),
+    import("https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js")
+  ]);
+  sdk = authModule;
   auth = sdk.getAuth(initializeApp({ apiKey, projectId: "wearglasgow", authDomain: "wearglasgow.firebaseapp.com" }));
   await sdk.setPersistence(auth, sdk.browserSessionPersistence);
-  if (googleClientId) enableGoogle();
   const login = $("login"), button = login.querySelector("button");
   const provider = new sdk.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
@@ -251,14 +364,16 @@ async function start() {
       say(messages[error.code] || "Unable to sign in with Google. Please try again.", true);
     } finally { button.disabled = false; }
   };
-  $("logout").onclick = () => sdk.signOut(auth);
+  $("logout").onclick = () => {
+    if (!invoices || invoices.canLeave()) sdk.signOut(auth);
+  };
   sdk.onAuthStateChanged(auth, user => {
     clearDashboard();
     if (!user) return;
-    login.hidden = true;
-    $("logout").hidden = false;
-    run(load);
+    login.hidden = $("login-bar").hidden = true;
+    $("sidebar").hidden = false;
+    $("user-label").textContent = user.displayName || user.email || "Studio admin";
+    navigate();
   });
 }
-const invoices = setupInvoices({ request, run, say });
 start().catch(() => say("Firebase sign-in could not load. Refresh to retry.", true));

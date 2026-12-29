@@ -1,4 +1,5 @@
 const $ = id => document.getElementById(id);
+const invoiceDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
 const currency = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
 const money = value => currency.format(value / 100);
 const fields = ["business", "contact", "payment", "client", "address", "email", "issued", "supplied", "due", "notes", "vatRate", "vatNumber"];
@@ -32,7 +33,7 @@ export function setupInvoices({ request, run, say }) {
   const field = key => form.elements.namedItem(key);
   const { subject, text } = mail.elements;
   let rows = [], current, dirty = false, mailDirty = false, templateMode = false;
-  let target = text, attachment = null;
+  let target = text, attachment = null, loadedAt = 0;
   const services = new Map();
   const reference = () => ({ id: current.id, version: current.version });
   const canLeave = () => !(dirty || mailDirty) || confirm("Discard your unsaved changes?");
@@ -40,11 +41,6 @@ export function setupInvoices({ request, run, say }) {
     if (dirty || mailDirty) { event.preventDefault(); event.returnValue = true; }
   });
   function view(name) {
-    const diary = name === "diary";
-    $("diary").hidden = !diary;
-    $("billing").hidden = diary;
-    $("diary-tab").setAttribute("aria-pressed", diary);
-    $("invoice-tab").setAttribute("aria-pressed", !diary);
     for (const id of ["invoice-list", "invoice-edit", "invoice-email"]) $(id).hidden = id !== name;
     window.scrollTo({ top: 0, behavior: "instant" });
   }
@@ -59,7 +55,8 @@ export function setupInvoices({ request, run, say }) {
     for (const id of ["invoice-rows", "invoice-items", "services", "email-to", "attachment", "invoice-title",
       "invoice-status","inv-total","inv-tax","inv-net","email-title"]) $(id).replaceChildren();
     $("past-client").length = 1;
-    view("diary");
+    loadedAt = 0;
+    view("invoice-list");
   }
   function history() {
     const clients = new Set();
@@ -94,9 +91,9 @@ export function setupInvoices({ request, run, say }) {
       const who = el("span", "");
       who.append(el("strong", row.client), el("small", row.email));
       const status = el("span", statuses[row.status], "tag" + (row.status === "sent" ? " active" : ""));
-      const due = new Date(row.due).toLocaleDateString("en-GB", {dateStyle:"medium", timeZone:"UTC"});
+      const due = invoiceDate.format(new Date(row.due));
       const number = el("span", row.number);
-      number.append(el("small", new Date(row.issued).toLocaleDateString("en-GB", {dateStyle:"medium", timeZone:"UTC"})));
+      number.append(el("small", invoiceDate.format(new Date(row.issued))));
       button.append(number, who, el("span", "Due " + due), status, el("strong", money(row.total)));
       button.onclick = () => { say(""); edit(row); };
       root.append(button);
@@ -110,6 +107,10 @@ export function setupInvoices({ request, run, say }) {
   }
   async function load(append = false) {
     const result = await api("list", append ? { before: rows.at(-1).sequence } : {});
+    populate(result, append);
+  }
+  function populate(result, append = false) {
+    if (!append) loadedAt = Date.now();
     rows = append ? rows.concat(result.rows) : result.rows;
     $("invoice-more").hidden = !result.more;
     history();
@@ -117,12 +118,11 @@ export function setupInvoices({ request, run, say }) {
   }
   function showList() {
     if (!canLeave()) return;
-    run(async () => {
-      await load();
-      dirty = mailDirty = false;
-      attachment = null;
-      view("invoice-list");
-    });
+    dirty = mailDirty = false;
+    attachment = null;
+    say("");
+    renderList();
+    view("invoice-list");
   }
   function clearFilters() {
     for (const control of document.querySelectorAll(".history-filters input, .history-filters select")) control.value = "";
@@ -130,11 +130,14 @@ export function setupInvoices({ request, run, say }) {
   }
   $("clear-filters").onclick = () => { clearFilters(); renderList(); };
   document.querySelector(".history-filters").oninput = renderList;
-  $("invoice-reload").onclick = $("invoice-tab").onclick = $("invoice-back").onclick = showList;
+  $("invoice-reload").onclick = () => run(() => load(), "Invoices refreshed.");
+  $("invoice-back").onclick = showList;
+  $("invoice-tab").addEventListener("click", event => {
+    if (!event.currentTarget.hasAttribute("aria-current") || $("dashboard").hidden) return;
+    event.preventDefault();
+    if ($("invoice-list").hidden) showList();
+  });
   $("invoice-more").onclick = () => run(() => load(true));
-  $("diary-tab").onclick = () => {
-    if (canLeave()) { reset(); say(""); }
-  };
   function newInvoice(source) {
     const prior = source || rows[0];
     const issued = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/London" }).format(new Date());
@@ -201,6 +204,8 @@ export function setupInvoices({ request, run, say }) {
   form.oninput = () => { dirty = true; totals(); };
   function edit(row) {
     current = row;
+    const saved = rows.findIndex(v => v.id === row.id);
+    if (saved >= 0) rows[saved] = row;
     dirty = mailDirty = false;
     const locked = row.status !== "draft";
     $("invoice-title").textContent = row.number || "New invoice";
@@ -330,5 +335,9 @@ export function setupInvoices({ request, run, say }) {
       if (err.name !== "AbortError") say("Sharing is unavailable. Download the email draft below instead.", true);
     }
   };
-  return { reset };
+  // Switching panels keeps a draft intact. Reload only when the list is visible.
+  function ready() {
+    return $("invoice-list").hidden || (loadedAt > 0 && Date.now() - loadedAt < 45000);
+  }
+  return { reset, canLeave, populate, ready };
 }
