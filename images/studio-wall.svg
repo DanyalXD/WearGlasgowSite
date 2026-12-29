@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="964" height="510" viewBox="0 84 964 510" fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">
+  <title>Wear Glasgow studio wall</title>
+  <!-- Use coordinates in the wide photograph. The long axis of each tool points down before rotation. -->
+  <defs>
+    <g id="shears" stroke-width="1.75">
+      <path d="M-3 100C-6 97-5 85-5 77L-4 39Q-4 34-9 29C-16 22-19 9-14 3C-11-1-5-1-3 5Q0 10-2 20L-1 26Q0 18 1 10C3-1 9-2 14 4C23 14 16 24 8 29Q4 32 4 38L3 99Z"/>
+      <path d="M-9 7C-13 8-12 17-7 17C-4 17-4 6-9 7ZM6 20C4 13 7 5 10 7C16 11 12 17 6 20ZM-1 25L-3 35M-4 38L4 36"/>
+      <circle cx="0" cy="35" r="1.1"/>
+    </g>
+    <g id="snips" stroke-width="2.6">
+      <path d="M-4 17L-8 4Q-8 0-2 2L0 8L2 2Q9-1 8 4L5 17M-4 17Q-36 44-32 100Q-31 57-14 35Q-5 24 4 17Q32 39 33 90Q25 41 2 23"/>
+      <path d="M-23 51Q-6 55 19 46L22 53Q1 62-25 58ZM-5 17L5 16M0 8L1 15"/>
+      <path d="M-18 52L-18 59M-13 53L-13 59M-8 53L-8 59M-3 52L-3 59M2 52L2 58M7 50L8 57M12 49L14 55M17 48L19 54" stroke-width="1.3"/>
+    </g>
+    <g id="spool" stroke-width="1.45">
+      <path d="M-6-9Q-9-12-5-13Q0-14 6-13Q9-12 6-9V9Q9 12 6 13Q0 15-6 13Q-9 11-6 9ZM-6-9Q0-8 6-9M-6 9Q0 10 6 9M-6-4L6-8M-6 1L6-4M-6 6L6 1M0 9L6 6"/>
+      <path d="M4-3Q-2 4-9 6C-16 8-17 2-14 1Q-12 0-12 3"/>
+    </g>
+    <g id="ripper" stroke-width="2.4">
+      <path d="M-3 99Q-5 96-4 90L-3 50Q-3 46-1 43L-2 25L-3 1L1 30L5 10L2 37L3 49L3 97Z"/>
+      <path d="M-3 49H3M-1 43H2M-1 33L1 38"/>
+    </g>
+  </defs>
+  <g>
+    <use href="#spool" transform="translate(30 108) rotate(-23) scale(-.7 .73)"/>
+    <use href="#shears" transform="translate(119 90) rotate(-31) scale(.7 .78)"/>
+    <use href="#ripper" transform="translate(216 92) rotate(32) scale(.36 .34)"/>
+    <use href="#snips" transform="translate(284 114) rotate(-21) scale(.58 .48)"/>
+    <use href="#ripper" transform="translate(393 98) rotate(27) scale(.54 .47)"/>
+    <use href="#ripper" transform="translate(423 146) rotate(15) scale(.48 .47)"/>
+    <use href="#spool" transform="translate(556 149) rotate(25) scale(.72 .7)"/>
+    <use href="#snips" transform="translate(639 185) rotate(-153) scale(.36 .32)"/>
+    <use href="#ripper" transform="translate(737 155) rotate(19) scale(.33 .28)"/>
+    <use href="#spool" transform="translate(781 186) rotate(14) scale(.62 .64)"/>
+    <use href="#shears" transform="translate(830 182) rotate(14) scale(.63 .68)"/>
+    <use href="#snips" transform="translate(885 157) rotate(12) scale(.34 .34)"/>
+
+    <use href="#snips" transform="translate(64 155) rotate(56) scale(.56 .43)"/>
+    <use href="#spool" transform="translate(220 171) rotate(-34) scale(.62 .7)"/>
+    <use href="#spool" transform="translate(358 185) rotate(-30) scale(.72 .74)"/>
+    <use href="#snips" transform="translate(489 153) rotate(-5) scale(.46 .43)"/>
+    <use href="#ripper" transform="translate(564 225) rotate(150) scale(.44 .43)"/>
+    <use href="#shears" transform="translate(683 202) rotate(-59) scale(.59 .61)"/>
+    <use href="#shears" transform="translate(949 204) rotate(-44) scale(.58 .65)"/>
+
+    <use href="#snips" transform="translate(139 220) rotate(-23) scale(.59 .5)"/>
+    <use href="#shears" transform="translate(305 218) rotate(74) scale(-.75 .65)"/>
+    <use href="#shears" transform="translate(419 237) rotate(-48) scale(.65 .71)"/>
+    <use href="#spool" transform="translate(503 240) rotate(-9) scale(.62 .62)"/>
+    <use href="#shears" transform="translate(622 240) rotate(32) scale(.61 .69)"/>
+    <use href="#spool" transform="translate(872 233) rotate(-12) scale(.67 .65)"/>
+
+    <use href="#spool" transform="translate(69 267) rotate(-23) scale(.79 .74)"/>
+    <use href="#spool" transform="translate(242 296) rotate(22) scale(.72 .69)"/>
+    <use href="#snips" transform="translate(347 273) rotate(11) scale(.5 .4)"/>
+    <use href="#ripper" transform="translate(433 305) rotate(64) scale(.31 .32)"/>
+    <use href="#snips" transform="translate(514 300) rotate(-32) scale(.35 .39)"/>
+    <use href="#spool" transform="translate(640 312) rotate(-4) scale(.63 .69)"/>
+    <use href="#ripper" transform="translate(685 278) rotate(11) scale(.34 .34)"/>
+    <use href="#spool" transform="translate(760 269) rotate(-22) scale(.67 .64)"/>
+    <use href="#ripper" transform="translate(762 306) rotate(52) scale(.37 .34)"/>
+    <use href="#snips" transform="translate(802 299) rotate(-1) scale(.39 .38)"/>
+    <use href="#ripper" transform="translate(845 304) rotate(-147) scale(.36 .31)"/>
+    <use href="#ripper" transform="translate(922 285) rotate(159) scale(.36 .3)"/>
+    <use href="#snips" transform="translate(915 305) rotate(12) scale(.49 .4)"/>
+
+    <use href="#snips" transform="translate(21 314) rotate(-17) scale(.58 .51)"/>
+    <use href="#ripper" transform="translate(117 357) rotate(-37) scale(.43 .43)"/>
+    <use href="#shears" transform="translate(168 324) rotate(-30) scale(.67 .67)"/>
+    <use href="#ripper" transform="translate(248 362) rotate(-89) scale(.45 .37)"/>
+    <use href="#snips" transform="translate(316 393) rotate(-38) scale(.45 .44)"/>
+    <use href="#shears" transform="translate(444 368) rotate(20) scale(.68 .65)"/>
+    <use href="#ripper" transform="translate(567 346) rotate(31) scale(.35 .36)"/>
+    <use href="#snips" transform="translate(600 355) rotate(-22) scale(.43 .4)"/>
+    <use href="#snips" transform="translate(700 334) rotate(16) scale(.39 .39)"/>
+    <use href="#shears" transform="translate(745 376) rotate(-41) scale(.6 .61)"/>
+    <use href="#spool" transform="translate(856 353) rotate(5) scale(.58 .59)"/>
+    <use href="#ripper" transform="translate(944 375) rotate(61) scale(.37 .32)"/>
+
+    <use href="#ripper" transform="translate(77 401) rotate(20) scale(.44 .36)"/>
+    <use href="#spool" transform="translate(146 452) rotate(-24) scale(.75 .71)"/>
+    <use href="#ripper" transform="translate(493 377) rotate(12) scale(.35 .44)"/>
+    <use href="#spool" transform="translate(548 420) rotate(-28) scale(.74 .74)"/>
+    <use href="#spool" transform="translate(650 436) rotate(22) scale(.65 .66)"/>
+    <use href="#ripper" transform="translate(699 424) rotate(2) scale(.4 .37)"/>
+    <use href="#ripper" transform="translate(832 419) rotate(132) scale(.33 .3)"/>
+    <use href="#shears" transform="translate(879 408) rotate(18) scale(.58 .6)"/>
+    <use href="#spool" transform="translate(939 430) rotate(10) scale(.53 .56)"/>
+
+    <use href="#snips" transform="translate(41 495) rotate(-60) scale(.51 .52)"/>
+    <use href="#snips" transform="translate(502 455) rotate(17) scale(.47 .37)"/>
+    <use href="#shears" transform="translate(600 459) rotate(43) scale(.62 .61)"/>
+    <use href="#ripper" transform="translate(630 514) rotate(-108) scale(.35 .36)"/>
+    <use href="#snips" transform="translate(744 475) rotate(12) scale(.49 .42)"/>
+    <use href="#spool" transform="translate(806 479) rotate(-20) scale(.63 .62)"/>
+    <use href="#ripper" transform="translate(835 516) rotate(-59) scale(.34 .31)"/>
+    <use href="#snips" transform="translate(921 481) rotate(22) scale(.45 .37)"/>
+
+    <use href="#spool" transform="translate(25 578) rotate(-26) scale(.8 .72)"/>
+    <use href="#ripper" transform="translate(510 529) rotate(-38) scale(.39 .34)"/>
+    <use href="#spool" transform="translate(586 543) rotate(9) scale(.69 .7)"/>
+    <use href="#snips" transform="translate(672 554) rotate(-36) scale(.41 .39)"/>
+    <use href="#shears" transform="translate(795 544) rotate(44) scale(.6 .55)"/>
+    <use href="#snips" transform="translate(843 568) rotate(-26) scale(.35 .35)"/>
+    <use href="#shears" transform="translate(910 571) rotate(-22) scale(.57 .52)"/>
+  </g>
+</svg>

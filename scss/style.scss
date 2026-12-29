@@ -120,13 +120,12 @@ h1 { font-size: clamp(50px, 5.05vw, 108px); margin: 32px auto; }
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 0 0 -52px;
+  inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 8em 2.7em at 50% calc(50% - 26px), white 60%, transparent 100%),
-    linear-gradient(to top, white, transparent 52px),
-    url("../images/studio-wall.webp") center top / clamp(432px, 57.6vw, 816px) auto repeat;
-  opacity: .32;
+    radial-gradient(ellipse 8em 2.7em at center, white 60%, transparent 100%),
+    url("../images/studio-wall.svg") center top / cover no-repeat;
+  opacity: .45;
 }
 .service-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5vw; }
 .service-grid article { display: grid; grid-template-rows: auto 1fr; }
@@ -201,6 +200,7 @@ fieldset:disabled button { cursor: not-allowed; }
   .gallery-controls { bottom: 18px; }
   .counter { margin-right: auto; }
   .services h2 { min-height: 390px; font-size: clamp(32px, 8.7vw, 38px); }
+  .services h2::before { background-size: auto, auto 115%; background-position: center, right bottom; }
   .service-grid, .about .wrap { grid-template-columns: 1fr; gap: 32px; }
   .service-grid img, .about img { aspect-ratio: 1.2; }
   .service-grid p { margin-top: 12px; max-width: none; }
