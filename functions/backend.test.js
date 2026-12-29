@@ -39,6 +39,7 @@ function harness() {
     } },
     "firebase-admin/auth": { getAuth: () => ({}) },
     "./studio": require("./studio"),
+    "./integrations.json": require("./integrations.json"),
     "./calendar": { registerCalendar() {} },
     "./contact": require("./contact"),
     "node:crypto": require("node:crypto")

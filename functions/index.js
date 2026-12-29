@@ -106,4 +106,7 @@ exports.studioAvailability = onRequest(studioOptions, async (req, res) => {
   }
 });
 exports.studioAdmin = onRequest(studioOptions, adminHandler(db, getAuth(), origins, studioAction));
-require("./calendar").registerCalendar(exports, db, getAuth(), origins, studioOptions);
+// Firebase resolves secrets for every registered function during discovery, even with --only.
+if (require("./integrations.json").googleCalendar) {
+  require("./calendar").registerCalendar(exports, db, getAuth(), origins, studioOptions);
+}

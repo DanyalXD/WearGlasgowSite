@@ -38,7 +38,7 @@ A project owner does this once. Studio staff can then connect, refresh or discon
 
 1. Enable Google Calendar API and configure the OAuth audience for the studio. Use a dedicated Web application OAuth client, separate from the Gmail desktop client. Request only `https://www.googleapis.com/auth/calendar.freebusy`. If an external app is in testing, add the studio account as a test user. Testing grants can expire after seven days. Complete any required verification for long-term access.
 2. Add `https://wearglasgow.co.uk` and `https://www.wearglasgow.co.uk` as authorised JavaScript origins. The Google Identity Services code popup uses the calling origin as its redirect URI. Register matching origins as redirect URIs as needed. Put the public web client ID in `admin/config.js` as `googleClientId`.
-3. At the interactive secret prompt enter a single JSON object with keys `clientId` and `clientSecret` containing the web client values. Keep this secret out of the repo. Cloud Scheduler runs every 15 minutes and may incur charges.
+3. Set `googleCalendar` in `functions/integrations.json` to true for the integration deployment and keep it enabled in future releases while the integration is active. This registers the two optional functions, which require the OAuth secret even for Firebase CLI discovery. At the interactive secret prompt enter a single JSON object with keys `clientId` and `clientSecret` containing the web client values. Keep this secret out of the repo. Cloud Scheduler runs every 15 minutes and may incur charges.
 
 ```sh
 firebase functions:secrets:set STUDIO_CALENDAR_OAUTH --project wearglasgow
