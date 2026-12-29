@@ -37,6 +37,10 @@ function harness() {
       if (failEmail) throw new Error("Sensitive provider failure");
       mail.push({ replyTo: { address: enquiry.email } });
     } },
+    "firebase-admin/auth": { getAuth: () => ({}) },
+    "./studio": require("./studio"),
+    "./integrations.json": require("./integrations.json"),
+    "./calendar": { registerCalendar() {} },
     "./contact": require("./contact"),
     "node:crypto": require("node:crypto")
   };
@@ -96,4 +100,27 @@ test("expired deliveries are marked failed without sending", async () => {
   await h.deliver();
   assert.equal(h.rows.get(`websiteEnquiries/${valid.requestId}`).deliveryStatus, "failed");
   assert.equal(h.mail.length, 0);
+});
+test("dated enquiries require published availability and retries survive later closures", async () => {
+  const h = harness();
+  const preferredDate = require("./availability").dates()[3];
+  const dated = { ...valid, preferredDate };
+  assert.equal((await h.submit({ ...valid, preferredDate: "2027-02-30" })).statusCode, 400);
+  assert.equal((await h.submit(dated)).statusCode, 409);
+  const state = { published: true, overrides: { [preferredDate]: "available" } };
+  h.rows.set("websiteStudio/schedule", state);
+  assert.equal((await h.submit(dated)).statusCode, 202);
+  assert.equal(h.rows.get("websiteEnquiries/" + valid.requestId).preferredDate, preferredDate);
+  state.overrides[preferredDate] = "closed";
+  assert.equal((await h.submit(dated)).statusCode, 202);
+  assert.equal((await h.submit({ ...dated, requestId: valid.requestId.slice(0,-1)+"9" })).statusCode, 409);
+});
+test("a calendar request keeps a single notification across form and trigger retries", async () => {
+  const h = harness();
+  const preferredDate = require("./availability").dates()[5];
+  h.rows.set("websiteStudio/schedule", {published:true,overrides:{[preferredDate]:"available"}});
+  for (let i=0;i<2;i++) assert.equal((await h.submit({...valid,preferredDate})).statusCode,202);
+  await h.deliver();
+  await h.deliver();
+  assert.equal(h.mail.length,1);
 });

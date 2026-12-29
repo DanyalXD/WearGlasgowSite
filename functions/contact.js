@@ -1,5 +1,6 @@
 ﻿"use strict";
 const { createHash } = require("node:crypto");
+const { validDate } = require("./availability");
 
 class ContactError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -27,13 +28,28 @@ function validateEnquiry(data) {
   const message = field("message", 10, 5000, true);
   const website = field("website", 0, 200);
   if (website) throw new ContactError(400, "Your enquiry could not be submitted.");
-  return { requestId, name, email, phone, message };
+  const enquiry = { requestId, name, email, phone, message };
+  if (data.preferredDate !== undefined) {
+    if (!validDate(data.preferredDate)) throw new ContactError(400, "Please select a valid date.");
+    enquiry.preferredDate = data.preferredDate;
+  }
+  return enquiry;
 }
 function payloadHash(enquiry) {
   return createHash("sha256").update(JSON.stringify(enquiry)).digest("hex");
 }
+function emailSubject(enquiry) {
+  if (!validDate(enquiry.preferredDate)) return "New Wear Glasgow website enquiry";
+  const date = new Date(enquiry.preferredDate).toLocaleDateString("en-GB", {
+    day: "numeric", month: "short", year: "numeric", timeZone: "UTC"
+  });
+  return "Wear Glasgow calendar request - " + date;
+}
 function emailText(enquiry) {
-  return ["New website enquiry", "", `Name: ${enquiry.name}`, `Email: ${enquiry.email}`,
+  const intro = validDate(enquiry.preferredDate)
+    ? [emailSubject(enquiry), "The client has requested this date. Please review it in the studio diary."]
+    : ["New website enquiry"];
+  return [...intro, "", `Name: ${enquiry.name}`, `Email: ${enquiry.email}`,
     `Phone: ${enquiry.phone || "Not provided"}`, "", enquiry.message].join("\n");
 }
-module.exports = { ContactError, validateEnquiry, payloadHash, emailText };
+module.exports = { ContactError, validateEnquiry, payloadHash, emailSubject, emailText };

@@ -1,0 +1,26 @@
+#preferred-date { margin: 0 0 24px; }
+#preferred-date summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; font-size: 15px; padding: 10px 0; border-bottom: 1px solid #87877e; }
+#preferred-date summary::-webkit-details-marker { display: none; }
+#preferred-date summary::after { content: "+"; font-size: 22px; line-height: 1; }
+#preferred-date details[open] summary::after { content: "−"; }
+#preferred-date p, .date-clear { font-size: 14px; margin-top: 8px; }
+#preferred-date p span, #preferred-date details p { color: var(--muted); }
+.date-clear { text-decoration: underline; text-underline-offset: 4px; }
+.calendar { width: min(100%, 460px); margin: 0 auto; font-size: 15px; font-variant-numeric: tabular-nums; }
+.date-bar, .date-key { display: flex; justify-content: space-between; align-items: center; gap: 5px; }
+.date-bar { padding-block: 12px; }
+.date-bar strong { font: 500 25px/1.2 Newsreader, Georgia, serif; letter-spacing: -.035em; }
+.date-bar button { width: 42px; height: 42px; font-size: 22px; border-radius: 50%; }
+.date-bar button:disabled { opacity: .23; cursor: default; }
+.week, .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; justify-items: center; align-items: center; }
+.week { margin-bottom: 8px; color: var(--muted); font-size: 12px; }
+.month { row-gap: 4px; }
+.month button { position: relative; width: min(100%, 42px); aspect-ratio: 1; border-radius: 50%; font-weight: 500; }
+.month [data-state=closed] { color: #85857d; text-decoration: line-through; font-weight: 400; }
+.month button:disabled { cursor: default; }
+.month button[data-state=limited]::after { content: ""; position: absolute; width: 45%; bottom: 8%; height: 2px; background: currentColor; left: 27.5%; }
+.calendar button:enabled:hover { background: #eeeee9; }
+.calendar .month button[aria-pressed=true] { color: white; background: var(--ink); }
+.date-key { justify-content: center; gap: clamp(9px, 3vw, 26px); font-size: 12px; padding-block: 16px; }
+.date-key span:nth-child(2) { text-decoration: underline 2px; text-underline-offset: 4px; }
+.date-key span:last-child { text-decoration: line-through; color: var(--muted); }

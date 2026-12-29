@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Studio diary | Wear Glasgow</title>
+  <link rel="icon" href="../images/favicon-32x32.png">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/dates.css">
+  <link rel="stylesheet" href="studio.css">
+</head>
+<body>
+  <header>
+    <a class="brand" href="../" aria-label="Wear Glasgow home"><img src="../images/favicon-196x196.png" width="196" height="196" alt="Wear Glasgow"></a>
+    <span class="eyebrow">Studio admin</span>
+    <button class="plain" id="logout" hidden>Sign out</button>
+  </header>
+  <main>
+    <p id="feedback" role="status" aria-live="polite"></p>
+    <form class="card login" id="login">
+      <h1>Studio <em>sign in</em></h1>
+      <p>Use your approved Google account to manage studio dates and enquiries.</p>
+      <button class="button" type="submit" disabled>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 48 48">
+          <path fill="#4285F4" d="M45.12 24.5c0-1.56-.14-3.06-.4-4.5H24v8.51h11.84a10.12 10.12 0 0 1-4.39 6.64v5.52h7.11c4.16-3.83 6.56-9.47 6.56-16.17Z"/>
+          <path fill="#34A853" d="M24 46c5.94 0 10.92-1.97 14.56-5.33l-7.11-5.52c-1.98 1.32-4.51 2.1-7.45 2.1-5.73 0-10.58-3.87-12.31-9.07H4.34v5.7C7.96 41.07 15.4 46 24 46Z"/>
+          <path fill="#FBBC05" d="M11.69 28.18a13.22 13.22 0 0 1 0-8.36v-5.7H4.34a22.02 22.02 0 0 0 0 19.76Z"/>
+          <path fill="#EA4335" d="M24 10.75c3.23 0 6.13 1.11 8.41 3.29l6.31-6.31C34.91 4.18 29.93 2 24 2 15.4 2 7.96 6.93 4.34 14.12l7.35 5.7c1.73-5.2 6.58-9.07 12.31-9.07Z"/>
+        </svg>
+        Sign in with Google
+      </button>
+    </form>
+    <div id="dashboard" hidden>
+      <div class="row title">
+        <h1>Studio <em>diary</em></h1>
+        <button id="refresh" class="button">Refresh</button>
+      </div>
+      <div class="panels">
+        <section class="card">
+          <div class="row">
+            <h2>Availability</h2>
+            <button class="plain" id="preview-button" aria-haspopup="dialog">Preview</button>
+          </div>
+          <div class="row visibility">
+            <div>
+              <strong id="visibility-label">Customer calendar</strong>
+              <p id="visibility-note"></p>
+            </div>
+            <button type="button" id="publication" role="switch" aria-checked="false"
+              aria-labelledby="visibility-label" aria-describedby="visibility-note">Off</button>
+          </div>
+          <div class="calendar" id="diary-calendar"></div>
+          <form id="edit">
+            <div class="pair">
+              <label>From<input required type="date" name="from"></label>
+              <label>Through<input required type="date" name="to"></label>
+            </div>
+            <p class="note" id="effective"></p>
+            <div class="row">
+              <select name="status" aria-label="Date availability">
+                <option value="default">Usual hours</option>
+                <option value="available">Available</option>
+                <option value="limited">Limited</option>
+                <option value="closed">Unavailable</option>
+              </select>
+              <button class="button primary">Apply</button>
+            </div>
+          </form>
+        </section>
+        <section class="card">
+          <div class="row"><h2>Enquiries</h2>
+            <select id="filter" aria-label="Filter enquiries">
+              <option value="">All</option><option>Pending</option><option>Approved</option>
+              <option>Declined</option><option>Completed</option><option>Cancelled</option>
+            </select>
+          </div>
+          <p class="note">Approving a request closes that day. Use Reply to email the client.</p>
+          <div id="inbox"></div>
+          <button class="plain" id="more" hidden>Load older enquiries</button>
+        </section>
+        <form class="card" id="settings">
+          <h2>Studio hours</h2>
+          <fieldset><legend>Working days · Glasgow time</legend><div id="weekdays"></div></fieldset>
+          <div class="pair">
+            <label>Open from<select name="start"></select></label>
+            <label>Close at<select name="end"></select></label>
+          </div>
+          <label>Minimum notice in days<input type="number" name="notice" min="0" max="90" required></label>
+          <button class="button primary">Save settings</button>
+        </form>
+        <section class="card">
+          <div class="row"><h2>Google Calendar</h2><span class="tag" id="connection"></span></div>
+          <p class="note">Optionally check the studio’s primary calendar every 15 minutes. Busy hours limit availability. Fully booked days close automatically. No event details are shared or bookings added to Google.</p>
+          <p id="sync-info" class="note"></p>
+          <button id="connect" class="button primary">Connect Google Calendar</button>
+          <button id="sync" class="button" hidden>Sync now</button>
+          <button id="disconnect" class="plain" hidden>Disconnect</button>
+        </section>
+      </div>
+    </div>
+    <dialog id="preview" class="card" aria-labelledby="preview-title">
+      <div class="row">
+        <h2 id="preview-title">Customer preview</h2>
+        <button class="plain" id="preview-close" autofocus>Close</button>
+      </div>
+      <p class="note">Try a date here. This preview won’t book a date, send email or change the website.</p>
+      <div class="calendar" id="preview-calendar"></div>
+      <p id="preview-date" role="status"></p>
+    </dialog>
+  </main>
+  <script src="../js/contact-config.js"></script>
+  <script src="../js/studio-dates.js"></script>
+  <script src="config.js"></script>
+  <script type="module" src="studio.js"></script>
+</body>
+</html>
