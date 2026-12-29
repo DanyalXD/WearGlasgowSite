@@ -110,3 +110,9 @@ exports.studioAdmin = onRequest(studioOptions, adminHandler(db, getAuth(), origi
 if (require("./integrations.json").googleCalendar) {
   require("./calendar").registerCalendar(exports, db, getAuth(), origins, studioOptions);
 }
+
+// Private invoice data and in-memory exports. No mailbox credentials or outbound email.
+exports.studioInvoices = onRequest({
+  ...studioOptions, timeoutSeconds: 60, memory: "512MiB", concurrency: 8
+}, adminHandler(db, getAuth(), origins, (database, body, uid) =>
+  require("./invoices").invoiceAction(database, body, uid), 64000));

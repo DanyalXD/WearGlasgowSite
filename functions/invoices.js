@@ -1,0 +1,92 @@
+"use strict";
+const { requireValue } = require("./studio");
+const { normalise, defaultTemplate, emailFields, fillTemplate, values } = require("./invoice-data");
+const { invoicePdf } = require("./invoice-pdf");
+const { ContactError } = require("./contact");
+
+const idPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+const conflict = "This invoice changed. Reload the invoice list and open it again.";
+function current(snapshot, version) {
+  const row = snapshot.data();
+  requireValue(row && row.version === version, conflict, 409);
+  return row;
+}
+function save(db, ref, body, uid) {
+  const data = normalise(body.invoice);
+  return db.runTransaction(async tx => {
+    const snapshot = await tx.get(ref);
+    let sequence;
+    if (snapshot.exists) {
+      const previous = current(snapshot, body.version);
+      requireValue(previous.status === "draft", "Only drafts can be edited.", 409);
+      sequence = previous.sequence;
+    } else {
+      requireValue(body.version === 0, conflict, 409);
+      const counter = db.collection("websiteStudioPrivate").doc("invoiceCounter");
+      sequence = ((await tx.get(counter)).data()?.last || 0) + 1;
+      tx.set(counter, { last: sequence });
+    }
+    const row = {
+      ...data, id: ref.id, sequence, number: "WG-" + String(sequence).padStart(4, "0"),
+      status: "draft", version: body.version + 1, updatedAt: Date.now(), updatedBy: uid
+    };
+    tx.set(ref, row);
+    return row;
+  });
+}
+async function emailDraft(row, message) {
+  const { subject, text } = emailFields(message);
+  // Stream transport only serialises MIME. The admin chooses an account in their mail app.
+  const composer = require("nodemailer").createTransport({
+    streamTransport: true, buffer: true, newline: "windows"
+  });
+  const draft = await composer.sendMail({
+    to: { address: row.email }, headers: { "X-Unsent": "1" }, subject, text,
+    disableFileAccess: true, disableUrlAccess: true,
+    attachments: [{ filename: row.number + ".pdf", contentType: "application/pdf", content: await invoicePdf(row) }]
+  });
+  return { draft: draft.message.toString("base64") };
+}
+async function invoiceAction(db, body, uid) {
+  const invoices = db.collection("websiteInvoices");
+  const templateRef = db.collection("websiteInvoiceTemplates").doc(uid);
+  if (body.action === "list") {
+    let query = invoices.orderBy("sequence", "desc");
+    if (body.before != null) {
+      requireValue(Number.isSafeInteger(body.before) && body.before > 0);
+      query = query.startAfter(body.before);
+    }
+    const { docs } = await query.limit(51).get();
+    return { rows: docs.slice(0, 50).map(d => d.data()), more: docs.length > 50 };
+  }
+  if (body.action === "template") return (await templateRef.get()).data() || defaultTemplate;
+  if (body.action === "saveTemplate") {
+    const template = emailFields(body.template);
+    const placeholders = ["number", "client", "email", "business", "issued", "due", "supplied", "total", "subtotal", "vat", "payment"];
+    fillTemplate(template, Object.fromEntries(placeholders.map(k => [k, k])));
+    requireValue(!template.subject.includes("{{payment}}"), "Put payment instructions in the message only.");
+    await templateRef.set(template);
+    return template;
+  }
+  requireValue(typeof body.id === "string" && idPattern.test(body.id));
+  const ref = invoices.doc(body.id);
+  if (body.action === "save") return save(db, ref, body, uid);
+  if (body.action === "markSent") {
+    return db.runTransaction(async tx => {
+      const row = current(await tx.get(ref), body.version);
+      requireValue(row.status === "draft", conflict, 409);
+      const updated = { ...row, version: row.version + 1, status: "sent", updatedAt: Date.now(), updatedBy: uid };
+      tx.set(ref, updated);
+      return updated;
+    });
+  }
+  const row = current(await ref.get(), body.version);
+  if (body.action === "pdf") return { pdf: (await invoicePdf(row)).toString("base64") };
+  if (body.action === "compose") {
+    const message = fillTemplate((await templateRef.get()).data() || defaultTemplate, values(row));
+    return { ...message, pdf: (await invoicePdf(row)).toString("base64") };
+  }
+  if (body.action === "draft") return emailDraft(row, body.message);
+  throw new ContactError(400, "Unknown invoice action.");
+}
+module.exports = { invoiceAction };

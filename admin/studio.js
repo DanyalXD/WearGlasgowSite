@@ -1,3 +1,4 @@
+import { setupInvoices } from "./invoices.js";
 const $ = id => document.getElementById(id);
 const { apiKey, googleClientId } = window.WEAR_STUDIO;
 const { dateLabel, calendar } = window.studioDates;
@@ -10,6 +11,7 @@ function say(message, error = false) {
 }
 function clearDashboard() {
   session++;
+  invoices.reset();
   $("preview").close();
   $("preview-calendar").replaceChildren();
   $("preview-date").textContent = "";
@@ -258,4 +260,5 @@ async function start() {
     run(load);
   });
 }
+const invoices = setupInvoices({ request, run, say });
 start().catch(() => say("Firebase sign-in could not load. Refresh to retry.", true));
