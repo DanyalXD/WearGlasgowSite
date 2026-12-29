@@ -1,3 +1,5 @@
+import { confirmAction } from "./confirmation.js?v=1";
+
 const $ = id => document.getElementById(id);
 const invoiceDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
 const currency = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
@@ -37,7 +39,15 @@ export function setupInvoices({ request, run, say }) {
   const services = new Map();
   const options = $("invoice-options");
   const reference = (row = current) => ({ id: row.id, version: row.version });
-  const canLeave = () => !(dirty || mailDirty) || confirm("Discard your unsaved changes?");
+  async function canLeave() {
+    if (!dirty && !mailDirty) return true;
+    const documentName = dirty ? "invoice" : templateMode ? "email template" : "email";
+    return confirmAction({
+      title: "Discard changes?",
+      message: "You’ll lose the unsaved changes to this " + documentName + ".",
+      action: "Discard changes", cancel: "Keep editing", danger: true
+    });
+  }
   window.addEventListener("beforeunload", event => {
     if (dirty || mailDirty) { event.preventDefault(); event.returnValue = true; }
   });
@@ -84,6 +94,14 @@ export function setupInvoices({ request, run, say }) {
     const query = $("invoice-search").value.trim().toLowerCase();
     const statusFilter = $("invoice-filter").value;
     const from = $("invoice-from").value, to = $("invoice-to").value;
+    const criteria = [
+      statuses[statusFilter],
+      from && "From " + invoiceDate.format(new Date(from)),
+      to && "To " + invoiceDate.format(new Date(to))
+    ].filter(Boolean);
+    $("filter-toggle").classList.toggle("has-filters", criteria.length > 0);
+    $("history-active").hidden = !criteria.length && !query;
+    $("history-criteria").textContent = criteria.join(" · ") || "Search results";
     let total = 0;
     for (const row of rows) {
       if ((statusFilter && row.status !== statusFilter) || (from && row.issued < from) || (to && row.issued > to)) continue;
@@ -110,7 +128,7 @@ export function setupInvoices({ request, run, say }) {
     const count = root.children.length;
     $("invoice-count").textContent = count + (count === 1 ? " invoice" : " invoices") +
       ($("invoice-more").hidden ? "" : " · More available below");
-    $("history-total").textContent = "Total shown  " + money(total);
+    $("history-total").textContent = "Total " + money(total);
     if (!root.children.length) root.append(el("p", rows.length ? "No matches in the loaded invoices." :
       "Create your first invoice to start saving clients and services.", "note"));
   }
@@ -148,8 +166,8 @@ export function setupInvoices({ request, run, say }) {
     history();
     renderList();
   }
-  function showList() {
-    if (!canLeave()) return;
+  async function showList() {
+    if (!await canLeave()) return;
     dirty = mailDirty = false;
     attachment = null;
     say("");
@@ -158,9 +176,21 @@ export function setupInvoices({ request, run, say }) {
   }
   function clearFilters() {
     for (const control of document.querySelectorAll(".history-filters input, .history-filters select")) control.value = "";
-    $("invoice-count").textContent = $("history-total").textContent = "";
+    $("invoice-count").textContent = $("history-total").textContent = $("history-criteria").textContent = "";
+    $("history-active").hidden = true;
+    $("filter-toggle").classList.remove("has-filters");
+    showFilters(false);
   }
-  $("clear-filters").onclick = () => { clearFilters(); renderList(); };
+  function showFilters(open) {
+    $("history-options").hidden = !open;
+    $("filter-toggle").setAttribute("aria-expanded", String(open));
+  }
+  $("filter-toggle").onclick = () => showFilters($("history-options").hidden);
+  $("clear-filters").onclick = () => {
+    clearFilters();
+    renderList();
+    $("filter-toggle").focus({ preventScroll: true });
+  };
   document.querySelector(".history-filters").oninput = renderList;
   $("invoice-reload").onclick = () => run(() => load(), "Invoices refreshed.");
   $("invoice-back").onclick = showList;
@@ -186,7 +216,7 @@ export function setupInvoices({ request, run, say }) {
     say("");
   }
   $("invoice-new").onclick = () => newInvoice();
-  $("duplicate").onclick = () => { if (canLeave()) newInvoice(current); };
+  $("duplicate").onclick = async () => { if (await canLeave()) newInvoice(current); };
   $("past-client").onchange = event => {
     const row = rows.find(r => r.id === event.target.value);
     if (!row) return;
@@ -281,15 +311,19 @@ export function setupInvoices({ request, run, say }) {
   };
   async function markSent(row, fromHistory = false) {
     if (dirty) return say("Save your changes before marking this invoice as sent.", true);
-    if (row.status !== "draft" || !confirm("Already sent " + row.number + " to " + row.client +
-      "? This locks the invoice without sending anything.")) return;
+    if (row.status !== "draft" || !await confirmAction({
+      title: "Mark invoice as sent?",
+      summary: { label: row.number, detail: row.client, value: money(row.total) },
+      message: "Only confirm if you’ve already sent this invoice. This locks it against edits. No email will be sent.",
+      action: "Mark as sent"
+    })) return;
     await run(async () => {
       const updated = await api("markSent", reference(row));
       rows = rows.map(r => r.id === updated.id ? updated : r);
       if (fromHistory) renderList();
       else edit(updated);
     }, row.number + " marked as sent.");
-    if (fromHistory) ($("options-" + row.id) || $("invoice-filter")).focus({ preventScroll: true });
+    if (fromHistory) ($("options-" + row.id) || $("filter-toggle")).focus({ preventScroll: true });
   }
   $("mark-sent").onclick = () => markSent(current);
   const message = () => ({ subject: subject.value, text: text.value });
@@ -318,9 +352,9 @@ export function setupInvoices({ request, run, say }) {
     view("invoice-email");
   }
   $("template-open").onclick = () => run(async () => showEmail(await api("template"), true));
-  $("email-back").onclick = () => {
+  $("email-back").onclick = async () => {
     if (templateMode) return showList();
-    if (mailDirty && !confirm("Leave the email editor? One-off edits will be cleared.")) return;
+    if (!await canLeave()) return;
     say("");
     edit(current);
   };
