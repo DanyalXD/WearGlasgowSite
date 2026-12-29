@@ -22,12 +22,12 @@ async function authorise(db, auth, header) {
   requireValue(admin?.active === true && admin.email === user.email.toLowerCase(), denied, 403);
   return user.uid;
 }
-function adminHandler(db, auth, origins, action) {
+function adminHandler(db, auth, origins, action, maxBytes = 16000) {
   return async (req, res) => {
     res.set("Cache-Control", "private, no-store");
     try {
       requireValue(req.method === "POST" && origins.includes(req.get("origin")), "Access denied.", 403);
-      requireValue(req.is("application/json") && req.body && (req.rawBody?.length ?? 0) < 16000);
+      requireValue(req.is("application/json") && req.body && (req.rawBody?.length ?? 0) < maxBytes);
       const uid = await authorise(db, auth, req.get("authorization"));
       return res.json(await action(db, req.body, uid, req.get("origin")));
     } catch (e) {

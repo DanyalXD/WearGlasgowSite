@@ -53,3 +53,29 @@ firebase deploy --project wearglasgow --only functions:website-contact:studioCal
 - Google supplies busy intervals for the primary calendar only. The server retains only date summaries and a server-only refresh token. A partially busy day becomes limited. A full working day becomes unavailable. Failed syncs or results older than an hour keep closed dates blocked and mark other open dates limited. The diary never creates Google events.
 - Customers can request available or limited dates, or enquire without a date. Approving reserves the day for one project. Cancelling releases the reservation subject to normal limits. Completing retains the reservation. Reply opens the email app. Decisions do not automatically email the customer.
 - The public endpoint returns only dates and statuses. A transaction checks availability during submission and again at approval. The studio email notification and contact rate limits still apply.
+
+## Invoices
+
+Deploy the private endpoint from the same tested revision as the admin site with
+`firebase deploy --project wearglasgow --only functions:website-contact:studioInvoices`.
+No billing data needs seeding. Existing rules must deny direct Firestore access to
+`websiteInvoices`, `websiteInvoiceTemplates` and `websiteStudioPrivate`. Both studio
+admins share the invoice history and number sequence. Each admin has a personal
+email template. No enquiry or mailbox data is used by this function.
+
+- New drafts receive the next WG number on first save. Enter the correct business
+  identity, contact details, payment terms and client details before issuing.
+  Amounts use GBP. Unit prices exclude VAT. Include VAT is off for new invoices.
+  Switching it on requires a VAT registration number and applies one editable rate.
+- History is newest number first. The list, filters, totals and autofill use the
+  loaded invoices. Load older invoices in groups of 50 when needed. New invoices
+  reuse studio details. Duplicate copies a saved invoice with new dates and number.
+- Download PDF and Send invoice save edits and generate a new PDF in memory.
+  Firestore holds invoice fields and templates only. Exports downloaded to your
+  device or added to messages are subject to your device and mail storage settings.
+- Use Email template to insert fields like `{{client}}`, `{{number}}`, `{{total}}`
+  and `{{due}}`. Check the preview before sharing. File sharing varies by device,
+  so check the recipient, subject, message and attachment in your email app.
+  Open the .eml draft in a compatible mail app, or download the PDF and attach it
+  manually if needed. The website never sends mail on your behalf for invoices.
+  Mark as sent records your confirmation and locks that invoice against edits.
