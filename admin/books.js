@@ -1,6 +1,6 @@
-import { setupBills, balance, payable, matchBill } from "./bills.js?v=1";
+import { setupBills, balance, payable, matchBill } from "./bills.js?v=2";
 import { confirmAction } from "./confirmation.js?v=1";
-import { taxYear, totals, parseStatement, identify, suggestion, asCSV } from "./book-data.js?v=1";
+import { taxYear, totals, parseStatement, identify, suggestion, asCSV } from "./book-data.js?v=2";
 
 const $ = id => document.getElementById(id);
 const gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
@@ -60,6 +60,8 @@ export function setupBooks({ request, run, say, composing, paid }) {
     input.value = "";
     candidates = [];
     reviewLimit = 10;
+    $("pdf-summary").hidden = true;
+    $("pdf-summary").textContent = $("upload-progress").textContent = $("statement-month").value = "";
     $("book-review").hidden = true;
     $("book-preview").replaceChildren();
     $("book-progress").textContent = "";
@@ -143,7 +145,7 @@ export function setupBooks({ request, run, say, composing, paid }) {
     list.replaceChildren();
     for (const r of rows.slice(0,limit)) {
       const sign = r.debit === "Cash & bank" ? 1 : -1;
-      const row = line(r.description, [day(r.date),kindName(r),r.category,r.bankKey && "CSV",r.voidedAt && "Voided"]
+      const row = line(r.description, [day(r.date),kindName(r),r.category,r.bankKey && "Bank import",r.voidedAt && "Voided"]
         .filter(Boolean).join(" · "), money(sign*r.amount));
       row.classList.toggle("positive", sign > 0 && !r.voidedAt);
       if (!r.voidedAt && r.kind !== "invoice") row.append(button("Void", () => voidEntry(r)));
@@ -160,7 +162,7 @@ export function setupBooks({ request, run, say, composing, paid }) {
   $("book-export").onclick = () => download("WG-cashbook-" + (month.value || year.value), [
     ["Date","Description","Type","Category","Debit account","Credit account","Amount GBP","Status","Source","Entry ID"],
     ...filtered().map(r => [r.date,r.description,kindName(r),r.category,r.debit,r.credit,r.amount,r.voidedAt?"Voided":"Active",
-      r.bankKey ? "CSV" : r.kind === "invoice" ? "Invoice" : "Manual", r.id])
+      r.bankKey ? "Bank import" : r.kind === "invoice" ? "Invoice" : "Manual", r.id])
   ]);
   $("book-report").onclick = () => download("WG-profit-" + (month.value || year.value),
     [[$("book-range").textContent,"GBP"], ...report]);
@@ -180,7 +182,7 @@ export function setupBooks({ request, run, say, composing, paid }) {
     const filename = "Wear-Glasgow-" + y + "-" + (y+1);
     $("export-panel").close();
     run(async () => {
-      const {buildReports} = await import("./book-reports.js?v=2");
+      const {buildReports} = await import("./book-reports.js?v=3");
       const {archive,workbook} = await import("./book-files.js?v=2");
       const snapshot = await api("books");
       const invoices = [];
@@ -348,7 +350,7 @@ export function setupBooks({ request, run, say, composing, paid }) {
     for (const bank of candidates.slice(0,reviewLimit)) {
       const match = suggestion(bank,book.open) || matchBill(book.bills,bank);
       const flag = isDuplicate(bank) || bank.repeated ? "Possible duplicate" : match ? "Suggested · "+(match.number || match.reference) : "Unmatched";
-      const row = line(bank.description,day(bank.date)+" · "+flag,money(bank.signed));
+      const row = line(bank.description,day(bank.date)+(bank.page?" · Page "+bank.page:"")+" · "+flag,money(bank.signed));
       row.classList.toggle("positive",bank.signed>0);
       row.append(button("Skip",()=>{
         candidates = candidates.filter(r => r !== bank);
@@ -363,7 +365,7 @@ export function setupBooks({ request, run, say, composing, paid }) {
   $("bank-incoming").onchange = () => {
     serial++;
     input.value = "";
-    $("upload-error").textContent = "";
+    $("upload-error").textContent = $("upload-progress").textContent = "";
     $("bank-scope").textContent = $("bank-incoming").checked
       ? "Outgoing transactions are excluded. Skip personal payments in. Untick to review expenses too."
       : "All transactions, including personal spending, will appear on this device. Skip private rows.";
@@ -374,10 +376,17 @@ export function setupBooks({ request, run, say, composing, paid }) {
     $("bank-incoming").onchange();
     $("upload-error").textContent = "";
     input.value = "";
+    $("statement-end").hidden=true;
+    $("statement-month").value="";
     upload.showModal();
   };
-  $("upload-close").onclick = () => { serial++; upload.close(); };
-  upload.oncancel = () => { serial++; };
+  function stopReading() {
+    serial++;
+    input.value=$("statement-month").value=$("upload-progress").textContent="";
+    upload.close();
+  }
+  $("upload-close").onclick = stopReading;
+  upload.oncancel = stopReading;
   $("upload-example").onclick = () => download("WG-example",[["Date","Description","Amount"],
     ["05/04/2025","Sample fabric",-1250],["06/04/2025","WG-0001",15000]]);
   input.onchange = async () => {
@@ -386,22 +395,49 @@ export function setupBooks({ request, run, say, composing, paid }) {
     const ticket = ++serial;
     const incomingOnly = $("bank-incoming").checked;
     try {
-      if (file.size > 2000000) throw Error("Please use a CSV under 2 MB.");
+      $("upload-error").textContent="";
+      const pdf=/\.pdf$/i.test(file.name) || file.type==="application/pdf";
+      if (file.size > (pdf?10000000:2000000)) throw Error("Choose a PDF up to 10 MB or a CSV up to 2 MB.");
+      $("upload-progress").textContent="Reading on this device…";
       const bytes = await file.arrayBuffer();
-      let text;
-      try { text = new TextDecoder("utf-8",{fatal:true}).decode(bytes); }
-      catch { text = new TextDecoder("windows-1252").decode(bytes); }
-      const incoming = await identify(parseStatement(text, incomingOnly));
+      if (ticket!==serial) return;
+      let rows;
+      if (pdf) {
+        const end=$("statement-month").value;
+        if (!$("statement-end").hidden && !/^\d{4}-(0[1-9]|1[012])$/.test(end)) throw Error("Choose the statement end month first.");
+        const {readPDF}=await import("./statement-pdf.js?v=1");
+        if (ticket!==serial) return;
+        rows=await readPDF(bytes,end,(page,count)=>{
+          if (ticket!==serial) return false;
+          $("upload-progress").textContent="Reading page "+page+" of "+count+" on this device…";
+          return true;
+        });
+        if (incomingOnly) rows=rows.filter(r=>r.signed>0);
+      } else {
+        let text;
+        try { text = new TextDecoder("utf-8",{fatal:true}).decode(bytes); }
+        catch { text = new TextDecoder("windows-1252").decode(bytes); }
+        rows=parseStatement(text, incomingOnly);
+      }
+      const incoming = await identify(rows);
       if (ticket !== serial) return;
       if (!incoming.length) throw Error("No incoming payments found. Untick Incoming payments only to review expenses.");
       if (incoming.some(row => row.date > book.today)) throw Error("Remove future transactions before importing.");
       clearImport();
+      if (pdf) {
+        const sum=sign=>money(rows.reduce((n,r)=>n+Math.max(0,r.signed*sign),0));
+        $("pdf-summary").hidden=false;
+        $("pdf-summary").textContent="PDF · "+rows.length+" read · "+sum(1)+" in"+(incomingOnly?" · Incoming only":" · "+sum(-1)+" out")+
+          ". Check the dates, amounts and any missing rows against the original before confirming. These totals include previously imported rows.";
+      }
       candidates = incoming;
       $("book-review").hidden = false;
       renderPreview();
       $("book-review").scrollIntoView({block:"start"});
     } catch (error) {
       if (ticket === serial) {
+        $("upload-progress").textContent="";
+        if (error.message.includes("statement end month")) $("statement-end").hidden=false;
         $("upload-error").textContent = error.message;
         input.value = "";
       }

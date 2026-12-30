@@ -21,7 +21,7 @@ const movement = row => row.debit === "Cash & bank" ? row.amount : -row.amount;
 const inYear = (date,first,last) => date >= first && date <= last;
 const time = ms => ms ? new Date(ms).toISOString() : "";
 const total = array => array.reduce((a,b)=>a+b,0);
-const source = r => r.bankKey ? "CSV" : r.kind === "invoice" ? "Invoice" : "Manual";
+const source = r => r.bankKey ? "Bank import" : r.kind === "invoice" ? "Invoice" : "Manual";
 
 function supplierReports(book,first,cut,originals) {
   const bills=[["Supplier","Reference","Issued","Due","Category","Gross GBP","Paid GBP","Credit GBP","Outstanding GBP","Status","Payment IDs","Original"]];

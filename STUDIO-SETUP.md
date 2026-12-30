@@ -126,10 +126,17 @@ editor remains available. A draft or an unpaid invoice does not create income.
 - A paid invoice appears automatically. Use the invoice's payment history to
   void a mistaken payment. For another entry, choose **Void**, then record the
   replacement. A void preserves the original and removes it from totals.
-- Export a Nationwide transaction CSV or save a spreadsheet as CSV. Use Date,
+- Use **Finance → Import statement** for a monthly Nationwide current account
+  PDF from My Documents. Use an unlocked, text-based file with Date,
+  Description, separate In and Out columns and Balance. Scans and photos are
+  unsupported. Check dates, directions, totals and any missing lines against
+  the original. If prompted, select the end month printed on the statement
+  and choose the file again. Limit 10 MB, 60 pages and 5,000 transactions.
+  Do not use the supplier upload for a bank statement.
+- Alternatively, choose a transaction CSV or save a spreadsheet as CSV. Use Date,
   Description and either a signed Amount or separate Paid in and Paid out.
   Use DD/MM/YYYY or YYYY-MM-DD dates. Supports up to 5,000 rows and 2 MB.
-  **Incoming payments only** resets to on each time. For more privacy, filter
+- **Incoming payments only** resets to on each time. For more privacy, filter
   the source export too. Personal credits may still appear. Skip private rows.
 - The browser parses the file in memory. Leaving Finance clears the preview.
   Only a confirmed row sends business data and a duplicate detection key.
@@ -187,9 +194,15 @@ categories from previous bills. Email forwarding is off.
   or download the original. To correct a bill, void its payments and credits,
   cancel it and re-enter the correct details. Keep cancelled originals separately
   before reusing the same reference. Use Supplier refund for cash actually returned.
-- Only payments enter cash-basis expenses. For CSV payments, untick Incoming
+- Only payments enter cash-basis expenses. For statement payments, untick Incoming
   payments only, choose the correct supplier bill and confirm the match.
   Skip payments already entered manually. Credit notes reduce what is owed.
 - Full tax-year ZIPs can include original supplier files. If a large export
   exceeds available device memory, export without originals and download
   documents from the bill records separately. Keep downloaded files secure.
+
+
+The bank importer loads the local PDF.js 5.4.296 legacy browser build and
+worker on demand from admin/vendor. Both are from pdfjs-dist in the functions
+lockfile and distributed under the Apache 2.0 licence in pdfjs-LICENSE.txt.
+This reader extracts text positions locally, separately from supplier OCR.
