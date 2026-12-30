@@ -40,7 +40,7 @@ function cells(text) {
   return rows;
 }
 
-function ukDate(s) {
+export function ukDate(s) {
   const uk = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(s);
   const named = /^(\d{1,2})[ -]([a-z]+)[ -](\d{4})$/i.exec(s);
   if (named) {
@@ -52,7 +52,7 @@ function ukDate(s) {
       new Date(date).toISOString().slice(0,10) !== date) return null;
   return date;
 }
-function pence(input) {
+export function pence(input) {
   const value = input.replace(/£|\s/g,"");
   if (!value) return 0;
   if (!/^[+-]?(?:\d{1,8}|\d{1,3}(?:,\d{3}){1,2})(?:\.\d{1,2})?$/.test(value)) return NaN;

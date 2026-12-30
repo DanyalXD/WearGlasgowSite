@@ -233,7 +233,7 @@ export function setupBills({request,run,say,book,update,pay,money,day,node,line,
       info.append(line("Credit · "+c.reference,day(c.date)+(c.voidedAt?" · Voided":""),money(c.amount)),actions);
     }
     for (const r of book().entries.filter(r=>r.billId===b.id && !r.voidedAt)) {
-      info.append(line("Payment",day(r.date)+(r.bankKey?" · CSV":" · Manual"),money(r.amount)));
+      info.append(line("Payment",day(r.date)+(r.bankKey?" · Bank import":" · Manual"),money(r.amount)));
     }
     info.append(line("Outstanding","Due "+day(b.due),money(balance(b))));
     if (balance(b)) {
