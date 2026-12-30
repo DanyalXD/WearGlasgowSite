@@ -70,7 +70,7 @@ exports.emailEnquiry = onDocumentCreated({ region, document: "websiteEnquiries/{
   const enquiry = await db.runTransaction(async (tx) => {
     const snapshot = await tx.get(ref);
     const current = snapshot.data();
-    if (!current || ["sent", "failed"].includes(current.deliveryStatus)) return null;
+    if (!current || ["sent", "failed", "internal"].includes(current.deliveryStatus)) return null;
     if (current.createdAt.toMillis() < Date.now() - 86400000) {
       tx.update(ref, { deliveryStatus: "failed" });
       return null;
@@ -105,6 +105,10 @@ exports.studioAvailability = onRequest(studioOptions, async (req, res) => {
     return res.status(503).json({ message: "Availability unavailable." });
   }
 });
+exports.studioJobs = onRequest({
+  ...studioOptions, memory:"512MiB", concurrency:4, timeoutSeconds:60
+}, adminHandler(db,getAuth(),origins,(database,body,uid)=>
+  require("./jobs").jobAction(database,body,uid),8500000));
 exports.studioAdmin = onRequest(studioOptions, adminHandler(db, getAuth(), origins, studioAction));
 // Firebase resolves secrets for every registered function during discovery, even with --only.
 if (require("./integrations.json").googleCalendar) {
