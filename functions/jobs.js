@@ -3,7 +3,8 @@ const {randomUUID}=require("node:crypto");
 const {requireValue,studioRef}=require("./studio");
 const {validDate,schedule,londonDay}=require("./availability");
 
-const stages=["enquiry","quoted","booked","progress","ready","completed"];
+const { materialChange, syncDraft, bill, extras } = require("./job-materials");
+const stages=["enquiry","quoted","booked","progress","ready","invoice","completed"];
 const sources=["Phone","Walk-in","WhatsApp","Instagram","Email","Referral","Other"];
 const idPattern=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const conflict="Someone updated this job. Refresh Jobs and try again.";
@@ -43,6 +44,7 @@ function publicJob(id,row) {
     preferredDate:row.preferredDate||"",received:row.createdAt.toMillis(),decision,stage,
     source:row.source||"Website",handle:row.handle||"",title:row.title||"",priority:!!row.priority,
     deadline:row.deadline||"",fitting:row.fitting||"",total:row.total||0,deposit:row.deposit||0,
+    materials:row.materials||[],extra:extras(row),invoiceNumber:row.invoiceNumber||"",
     tasks:row.tasks||[],notes:row.notes||"",photos:row.photos||[],version:row.jobVersion||0};
 }
 function bucket() {
@@ -70,8 +72,8 @@ async function jobAction(db,body,uid,storage=bucket) {
     const row=(await ref.get()).data();
     check(row);
     if (action==="quote") {
-      requireValue(row.title && row.total>0,"Add a job title and quote amount first.");
-      const pdf=await require("./job-quote").quote(row,londonDay.format(now));
+      requireValue(row.title && (row.total||0)+extras(row)>0,"Add a job title and quote amount first.");
+      const pdf=await require("./job-quote").quote({...row,total:(row.total||0)+extras(row),extra:extras(row)},londonDay.format(now));
       return {data:pdf.toString("base64")};
     }
     requireValue(typeof body.photo==="string" && row.photos?.includes(body.photo),"Photo not found.",404);
@@ -79,16 +81,30 @@ async function jobAction(db,body,uid,storage=bucket) {
     return {data:bytes.toString("base64")};
   }
   if (action==="invoice") {
-    const invoiceId=await db.runTransaction(async tx=>{
+    const link=await db.runTransaction(async tx=>{
       const row=(await tx.get(ref)).data();
       check(row);
-      if (row.invoiceId) return row.invoiceId;
-      const key=randomUUID();
-      tx.update(ref,{invoiceId:key});
-      return key;
+      const invoiceId=row.invoiceId||randomUUID();
+      if (!row.invoiceId) tx.update(ref,{invoiceId});
+      return {invoiceId, draft:bill(row)};
     });
-    const invoice=(await db.collection("websiteInvoices").doc(invoiceId).get()).data();
-    return {invoiceId,invoice:invoice||null};
+    const invoice=(await db.collection("websiteInvoices").doc(link.invoiceId).get()).data();
+    return {...link,invoice:invoice||null};
+  }
+  if (["useMaterial","returnMaterial","priceMaterial"].includes(action)) {
+    return db.runTransaction(async tx=>{
+      const row=(await tx.get(ref)).data();
+      if (action==="returnMaterial") requireValue(row && row.jobVersion===version,conflict,409);
+      else check(row);
+      const change=await materialChange(db,tx,row,body,uid,now);
+      const update={materials:change.materials,jobVersion:version+1,jobUpdatedBy:uid,jobUpdatedAt:now};
+      const job={...row,...update};
+      bill(job);
+      await syncDraft(db,tx,job,id,uid,now,false);
+      change.commit?.();
+      tx.update(ref,update);
+      return publicJob(id,job);
+    });
   }
   requireValue(["create","save","move","reserve"].includes(action));
   const creating=action==="create";
@@ -132,7 +148,7 @@ async function jobAction(db,body,uid,storage=bucket) {
             "This date is unavailable. Check the diary for another day.",409);
           tx.set(diary,{...state,reserved:{...state.reserved,[day]:id}});
           Object.assign(update,{preferredDate:day,decision:"approved",decidedBy:uid,decidedAt:now,
-            jobStage:["ready","progress"].includes(row.jobStage)?row.jobStage:"booked"});
+            jobStage:["ready","progress","invoice"].includes(row.jobStage)?row.jobStage:"booked"});
         } else {
           update.jobStage=body.stage;
           const current=row.decision||"pending";
@@ -145,6 +161,12 @@ async function jobAction(db,body,uid,storage=bucket) {
             update.decision=booked?"approved":"pending";
           }
         }
+      }
+      if (!creating && action!=="reserve") {
+        const job={...row,...update};
+        if (changes) bill(job);
+        if (update.jobStage==="invoice" || (changes && row.invoiceNumber))
+          Object.assign(update,await syncDraft(db,tx,job,id,uid,now,update.jobStage==="invoice"));
       }
       if (creating) tx.create(ref,update);
       else tx.update(ref,update);

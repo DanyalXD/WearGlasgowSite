@@ -12,26 +12,32 @@ function current(snapshot, version) {
   requireValue(row && row.version === version, conflict, 409);
   return row;
 }
+async function createDraft(db, tx, ref, data, uid) {
+  const counter = db.collection("websiteStudioPrivate").doc("invoiceCounter");
+  const sequence = ((await tx.get(counter)).data()?.last || 0) + 1;
+  const row = { ...data, id:ref.id, sequence, number:"WG-" + String(sequence).padStart(4,"0"),
+    status:"draft", version:1, updatedAt:Date.now(), updatedBy:uid };
+  tx.set(counter,{last:sequence});
+  tx.set(ref,row);
+  return row;
+}
+function reviewed(row) {
+  requireValue(!row.needsReview, "Open the invoice, review the job details and save the draft first.", 409);
+}
 function save(db, ref, body, uid) {
   const data = normalise(body.invoice);
   return db.runTransaction(async tx => {
     const snapshot = await tx.get(ref);
-    let sequence;
-    if (snapshot.exists) {
-      const previous = current(snapshot, body.version);
-      requireValue(previous.status === "draft", "Only drafts can be edited.", 409);
-      sequence = previous.sequence;
-    } else {
+    if (!snapshot.exists) {
       requireValue(body.version === 0, conflict, 409);
-      const counter = db.collection("websiteStudioPrivate").doc("invoiceCounter");
-      sequence = ((await tx.get(counter)).data()?.last || 0) + 1;
-      tx.set(counter, { last: sequence });
+      return createDraft(db,tx,ref,data,uid);
     }
-    const row = {
-      ...data, id: ref.id, sequence, number: "WG-" + String(sequence).padStart(4, "0"),
-      status: "draft", version: body.version + 1, updatedAt: Date.now(), updatedBy: uid
-    };
-    tx.set(ref, row);
+    const previous = current(snapshot,body.version);
+    requireValue(previous.status === "draft", "Only drafts can be edited.", 409);
+    const row = { ...data, id:ref.id, sequence:previous.sequence, number:previous.number,
+      status:"draft", version:body.version+1, updatedAt:Date.now(), updatedBy:uid };
+    if (previous.jobId) row.jobId = previous.jobId;
+    tx.set(ref,row);
     return row;
   });
 }
@@ -92,6 +98,7 @@ async function invoiceAction(db, body, uid) {
   if (body.action === "markSent") {
     return db.runTransaction(async tx => {
       const row = current(await tx.get(ref), body.version);
+      reviewed(row);
       requireValue(row.status === "draft", conflict, 409);
       const updated = { ...row, version: row.version + 1, status: "sent", sentAt: Date.now(), updatedAt: Date.now(), updatedBy: uid };
       tx.set(ref, updated);
@@ -99,6 +106,7 @@ async function invoiceAction(db, body, uid) {
     });
   }
   const row = current(await ref.get(), body.version);
+  reviewed(row);
   if (body.action === "pdf") return { pdf: (await invoicePdf(row)).toString("base64") };
   if (body.action === "compose") {
     const message = fillTemplate((await templateRef.get()).data() || defaultTemplate, values(row));
@@ -107,4 +115,4 @@ async function invoiceAction(db, body, uid) {
   if (body.action === "draft") return emailDraft(row, body.message);
   throw new ContactError(400, "Unknown invoice action.");
 }
-module.exports = { invoiceAction };
+module.exports = { invoiceAction, createDraft };

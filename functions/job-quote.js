@@ -19,6 +19,7 @@ function quote(row,today) {
   doc.fontSize(16).fillColor("#202520").text(row.name,{width:490}).moveDown();
   doc.fontSize(10).fillColor("#45604c").text("WORK").moveDown(0.4);
   doc.fontSize(14).fillColor("#202520").text(row.title,{width:490}).moveDown(1.4);
+  if (row.extra) doc.fontSize(11).text("Includes "+money(row.extra)+" in additional materials.").moveDown();
   const y=doc.y;
   doc.rect(50,y,495,58).fill("#eef3ea");
   doc.fillColor("#203729").font("Times-Italic").fontSize(23).text("Quoted total",64,y+17);
