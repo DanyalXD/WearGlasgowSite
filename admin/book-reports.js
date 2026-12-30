@@ -1,4 +1,4 @@
-import { totals } from "./book-data.js?v=1";
+import { totals } from "./book-data.js?v=3";
 
 // Self-employment section of HMRC's Quarterly Update Direction. Studio labels
 // are suggestions for review. No capital allowances or private-use adjustments.
@@ -58,7 +58,7 @@ export function buildReports(book, invoices, year, originals=[]) {
   const cut = book.today < last ? book.today : last;
   const records = book.entries.filter(r => inYear(r.date,first,cut)).sort((a,b)=>a.date.localeCompare(b.date));
   const active = records.filter(r=>!r.voidedAt);
-  const {income, expenses, profit, categories} = totals(active);
+  const {income, expenses, profit, disallowed, categories} = totals(active);
   const journal = [["Date","Reference","Description","Account","Debit GBP","Credit GBP"]];
   const ledger = [["Date","Description","Category","Suggested tax category","Money in GBP","Money out GBP","Source","Reference"]];
   const adjustments = [["Date","Description","Category","Amount GBP","Reason for review","Reference"]];
@@ -73,9 +73,16 @@ export function buildReports(book, invoices, year, originals=[]) {
     }
     const index = mapping.get(category);
     const signed = movement(row);
-    ledger.push([date, description, category, headings[index] ?? "Outside profit", Math.max(signed,0),
+    ledger.push([date, description, category, headings[index] ?? (row.kind==="disallowed"?"Non-deductible":"Outside profit"), Math.max(signed,0),
       Math.max(-signed,0), source(row), id]);
-    if (index !== undefined) {
+    if (row.receipt) originals.push({path:"Receipts/"+row.id+"."+row.receipt,entryId:row.id});
+    if (["expense","disallowed"].includes(row.kind) && !row.receipt &&
+        !(row.billId && book.bills?.some(b=>b.id===row.billId && b.file))) {
+      adjustments.push([date,description,category,amount,"Receipt missing from studio",id]);
+    }
+    if (row.kind==="disallowed") {
+      adjustments.push([date,description,category,amount,"Excluded from tax deductions",id]);
+    } else if (index !== undefined) {
       ends.forEach((end,i) => {
         if (date <= end) quarterly[i][index] += index < 2 ? signed : -signed;
       });
@@ -92,7 +99,7 @@ export function buildReports(book, invoices, year, originals=[]) {
   const trial = [["Account","Debit GBP","Credit GBP"]];
   for (const [account, balance] of accounts) trial.push([account,Math.max(balance,0),Math.max(-balance,0)]);
   const debit = total(trial.slice(1).map(r=>r[1])), credit = total(trial.slice(1).map(r=>r[2]));
-  if (debit !== credit || total(quarterly[3].slice(0,2)) !== income || total(quarterly[3].slice(2)) !== expenses) {
+  if (debit !== credit || total(quarterly[3].slice(0,2)) !== income || total(quarterly[3].slice(2)) !== expenses-disallowed) {
     throw Error("Report totals do not agree. Refresh Finance and retry.");
   }
   trial.push(["Total movement",debit,credit]);
@@ -147,7 +154,7 @@ export function buildReports(book, invoices, year, originals=[]) {
       ["Corrections","Voids excluded from totals. Reports reflect current corrections."],
       ["Privacy","Contains business and customer data. Store and transfer securely."]],
     "Self Assessment": [["Business figures before adjustments","GBP"],...yearFigures,
-      ["Income after refunds",income],["Expenses after refunds",expenses],["Cash profit before tax",profit]],
+      ["Income after refunds",income],["Deductible expenses after refunds",expenses-disallowed],["Profit before further adjustments",profit+disallowed]],
     "Quarterly overview": schedule,
     "MTD cumulative": mtd,
     "Profit and loss": [["Studio category","GBP"],["Income after refunds",income],...[...categories],

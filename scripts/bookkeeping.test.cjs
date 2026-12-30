@@ -8,7 +8,7 @@ test("incoming-only preview excludes personal costs, handles Nationwide columns 
   const {parseStatement,identify} = await csv;
   const example = '\uFEFFAccount Name:,Private\r\nDate,Transaction type,Description,Paid out,Paid in,Balance\r\n' +
     '5 Apr 2026,DD,Personal,£26.50,,0\r\n06/04/2026,Transfer,"WG-1234, test",,"£1,250.22",0';
-  const incoming = parseStatement(example);
+  const incoming = parseStatement(example,true);
   assert.deepEqual(incoming,[{date:"2026-04-06",signed:125022,description:"WG-1234, test"}]);
   const full = parseStatement(example,false);
   assert.equal(full[0].signed,-2650);
@@ -16,7 +16,7 @@ test("incoming-only preview excludes personal costs, handles Nationwide columns 
   assert.notEqual(first.key,second.key);
   assert.equal(second.repeated,true);
   assert.equal((await identify(full))[1].key,first.key);
-  assert.equal(parseStatement("Date,Description,Amount\n03/04/2026,Materials,-52.10").length,0);
+  assert.equal(parseStatement("Date,Description,Amount\n03/04/2026,Materials,-52.10",true).length,0);
 });
 
 test("rejects ambiguous and corrupted rows, never interprets formula text",async () => {

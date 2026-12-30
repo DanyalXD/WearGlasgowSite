@@ -136,14 +136,15 @@ editor remains available. A draft or an unpaid invoice does not create income.
 - Alternatively, choose a transaction CSV or save a spreadsheet as CSV. Use Date,
   Description and either a signed Amount or separate Paid in and Paid out.
   Use DD/MM/YYYY or YYYY-MM-DD dates. Supports up to 5,000 rows and 2 MB.
-- **Incoming payments only** resets to on each time. For more privacy, filter
-  the source export too. Personal credits may still appear. Skip private rows.
+- Both payment directions are shown by default for the dedicated studio
+  account. Tick **Incoming payments only** for a partial review. Full
+  reconciliation needs both directions.
 - The browser parses the file in memory. Leaving Finance clears the preview.
   Only a confirmed row sends business data and a duplicate detection key.
   Check the description before saving. Imported invoice matches use the
   invoice details instead of storing the bank description.
-- Check suggestions against the invoice and payment history. Skip a payment
-  already recorded manually. Duplicate detection uses date, signed amount,
+- Check suggestions against the invoice and payment history. Link an existing payment
+  to avoid recording it twice. Duplicate detection uses date, signed amount,
   normalised description and occurrence within the file. Changing the export
   or overlapping identical transactions may require manual review. A voided
   import key is retained. Enter its correction manually.
@@ -194,13 +195,46 @@ categories from previous bills. Email forwarding is off.
   or download the original. To correct a bill, void its payments and credits,
   cancel it and re-enter the correct details. Keep cancelled originals separately
   before reusing the same reference. Use Supplier refund for cash actually returned.
-- Only payments enter cash-basis expenses. For statement payments, untick Incoming
-  payments only, choose the correct supplier bill and confirm the match.
-  Skip payments already entered manually. Credit notes reduce what is owed.
+- Only payments enter cash-basis expenses. Choose the correct supplier bill
+  and confirm the match. Link payments already recorded manually.
+  Credit notes reduce what is owed.
 - Full tax-year ZIPs can include original supplier files. If a large export
   exceeds available device memory, export without originals and download
   documents from the bill records separately. Keep downloaded files secure.
 
+
+### Reviewing a business statement
+
+- **Review matches** opens up to 25 unambiguous, full-balance invoice and bill
+  matches. Check the dates and amounts, select payments and confirm the batch.
+  Firebase commits the batch in one transaction. If another admin changed
+  a balance or already approved a payment, refresh Finance and review again.
+- **Needs attention** includes partial payments, matches based only on value,
+  duplicates and unrecognised entries. For a manual entry with the same date,
+  direction and amount, choose **Link existing payment** and verify its description.
+  A link updates the bank reference without posting cash again. Skipped rows
+  stay unresolved. Restore them under **Skipped**.
+- Previous active expense descriptions and paid supplier bills suggest a
+  category for a matching payee. Conflicting categories require review.
+  Choose **Owner’s drawings** for personal withdrawals or **Transfer in/out**
+  for funds moving between accounts. **Non-deductible cost** reduces cash profit
+  and is excluded from the Self Assessment and MTD expense totals.
+- **Check balances** compares the imported movements, opening and closing
+  balances and matched entries. The review covers the first through last
+  transaction dates in the file. Verify the period and balances against the
+  monthly statement. When consistent CSV running balances are available,
+  the first movement is reversed to calculate the opening balance. Enter
+  missing balances by hand. Investigate other cashbook entries in the same
+  date range. Mark cash or unrelated account entries **Outside statement**
+  for this review only. A zero difference alone cannot complete reconciliation.
+- Download the reconciliation CSV before clearing the statement. It includes
+  the statement descriptions, so keep it private. Statement data, skipped
+  items and local exclusions are cleared when leaving Finance. Re-importing
+  the statement rebuilds the review from posted matches.
+- Use the missing receipt count in the cashbook to find unverified expenses.
+  An original attached to the linked supplier bill counts as a receipt.
+  Use **Add receipt** to save a PDF or image privately with an expense.
+  The full-year ZIP can include the originals, and Review flags missing files.
 
 The bank importer loads the local PDF.js 5.4.296 legacy browser build and
 worker on demand from admin/vendor. Both are from pdfjs-dist in the functions

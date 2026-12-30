@@ -99,3 +99,39 @@
 @media (max-width:365px) {
   #bill-form .pair { grid-template-columns:minmax(0,1fr); gap:0; }
 }
+
+.statement-panel { margin:14px 0; border-radius:14px; padding:16px; background:#f0f4ee; color:#234637; }
+#bank-range { font-size:14px; }
+#bank-state { font-size:13px; }
+#bank-state.complete { background:#234637; color:white; border-radius:18px; padding:5px 12px; }
+#bank-flow { margin-top:12px; font-size:clamp(16px,2vw,21px); font-weight:600; overflow-wrap:anywhere; }
+#bank-progress { display:block; width:100%; height:8px; margin:10px 0; accent-color:#306048; }
+#books #book-progress { font-size:13px; color:inherit; margin:0; }
+#bank-check { margin-top:10px; padding-top:10px; border-top:1px solid #cedbce; }
+#bank-check summary { font-size:14px; cursor:pointer; }
+#bank-extra { font-size:13px; }
+#bank-extra .book-line { flex-wrap:wrap; }
+#bank-extra .book-line > span { flex-basis:50%; }
+.bank-tools { margin:12px 0; }
+#bank-filter { width:auto; max-width:100%; margin:0; }
+#books #batch-panel { width:min(540px,calc(100% - 24px)); }
+#batch-rows label { display:flex; gap:12px; align-items:center; margin:0; cursor:pointer; }
+#batch-rows .book-line { flex:1; min-width:0; }
+#batch-rows { margin-top:14px; }
+.batch-footer { background:white; position:sticky; bottom:-16px; padding:12px 0; border-top:1px solid var(--line); }
+#batch-total { margin:0 0 8px; font-weight:600; }
+.cash-actions { display:flex; gap:15px; font-size:13px; }
+#books #receipt-file { font-size:14px; }
+#book-upload summary { cursor:pointer; color:var(--accent); }
+@media(max-width:600px){
+  .bank-tools { flex-wrap:wrap; }
+  #bank-filter, #bank-bulk { width:100%; }
+  #books .statement-panel .row { flex-wrap:wrap; }
+  .statement-panel { padding:12px; }
+  #book-lines .cash-actions:has(button + button) { flex-basis:100%; justify-content:flex-end; }
+  #bank-check .pair { grid-template-columns:minmax(0,1fr); gap:0; }
+}
+#bank-check summary, #book-upload summary { padding:6px 0; font-weight:600; }
+#bank-check summary::after, #book-upload summary::after { content:"+"; float:right; font-size:17px; line-height:1; }
+#bank-check[open] summary::after, #book-upload details[open] summary::after { content:"−"; }
+#bank-difference, #bank-extra { overflow-wrap:anywhere; }
