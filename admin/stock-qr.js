@@ -34,7 +34,9 @@ export async function labels(rows) {
   });
 }
 
+let sharedScanner;
 export function scanner() {
+  if (sharedScanner) return sharedScanner;
   const $ = id => document.getElementById("scan-" + id);
   const dialog = document.getElementById("stock-camera");
   const video = $("video"), status = $("status"), file = $("file"), code = $("code");
@@ -130,7 +132,7 @@ export function scanner() {
       status.textContent = "Camera paused.";
     }
   });
-  return {close, show(callback) {
+  return sharedScanner = {close, show(callback) {
     select = callback;
     dialog.showModal();
     start();

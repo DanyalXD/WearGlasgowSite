@@ -1,9 +1,9 @@
 import { confirmAction } from "./confirmation.js?v=1";
-import { labels, scanner } from "./stock-qr.js?v=1";
+import { labels, scanner } from "./stock-qr.js?v=2";
 
 const categories = ["Fabric","Thread","Fastenings","Trim","Packaging","Other"];
 const units = {m:"Metres", each:"Individual", reel:"Reels", pack:"Packs", pair:"Pairs", roll:"Rolls"};
-const names = {create:"Added", edit:"Edited", count:"Counted", receive:"Received", use:"Used", archive:"Archived", restore:"Restored"};
+const names = {create:"Added", edit:"Edited", count:"Counted", receive:"Received", use:"Used", return:"Returned", archive:"Archived", restore:"Restored"};
 const money = n => (n/100).toLocaleString("en-GB",{style:"currency",currency:"GBP"});
 const date = ms => new Date(ms).toLocaleDateString("en-GB",{timeZone:"Europe/London",day:"numeric",month:"short",year:"numeric"});
 const value = r => Math.round(r.quantity*r.cost/100);
