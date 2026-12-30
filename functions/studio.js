@@ -53,11 +53,9 @@ async function inbox(db, cursor) {
     query = query.startAfter(row);
   }
   const { docs } = await query.limit(51).get();
-  return { enquiries: docs.slice(0, 50).map(doc => {
-    const { name, email, phone, message, preferredDate, createdAt, decision } = doc.data();
-    return { id: doc.id, name, email, phone, message, preferredDate: preferredDate || "",
-      received: createdAt.toMillis(), decision: decision || "pending" };
-  }), next: docs.length > 50 ? docs[49].id : null };
+  const { publicJob }=require("./jobs");
+  return { enquiries: docs.slice(0, 50).map(doc=>publicJob(doc.id,doc.data())),
+    next: docs.length > 50 ? docs[49].id : null };
 }
 async function studioAction(db, body, uid) {
   const ref = studioRef(db);
@@ -101,6 +99,7 @@ async function studioAction(db, body, uid) {
         const row = (await tx.get(enquiry)).data();
         requireValue(row, "Enquiry not found.", 404);
         const current = row.decision || "pending";
+        if (body.version!==undefined) requireValue(body.version===(row.jobVersion||0),"Enquiry changed. Refresh and check the date.",409);
         requireValue(current === previous, "This enquiry has changed. Refresh the inbox.", 409);
         const transitions = { pending: ["approved", "declined", "completed"], approved: ["completed", "cancelled"] };
         requireValue(transitions[current]?.includes(decision));
@@ -112,7 +111,10 @@ async function studioAction(db, body, uid) {
         } else if (decision === "cancelled" && state.reserved[key] === id) {
           delete state.reserved[key];
         }
-        tx.update(enquiry, { decision, decidedBy: uid, decidedAt: Date.now() });
+        const update={decision,decidedBy:uid,decidedAt:Date.now(),jobVersion:(row.jobVersion||0)+1};
+        if (decision==="completed") update.jobStage="completed";
+        if (decision==="approved" && !["progress","ready"].includes(row.jobStage)) update.jobStage="booked";
+        tx.update(enquiry,update);
         break;
       }
       default: throw new ContactError(400, "Unknown action.");

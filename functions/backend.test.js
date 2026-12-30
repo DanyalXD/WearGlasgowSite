@@ -124,3 +124,9 @@ test("a calendar request keeps a single notification across form and trigger ret
   await h.deliver();
   assert.equal(h.mail.length,1);
 });
+test("manual studio enquiries never enter the website delivery workflow",async()=>{
+  const h=harness();
+  h.rows.set("websiteEnquiries/"+valid.requestId,{...valid,deliveryStatus:"internal"});
+  await h.deliver();
+  assert.equal(h.mail.length,0);
+});
