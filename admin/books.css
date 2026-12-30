@@ -1,0 +1,101 @@
+#books { font-variant-numeric: tabular-nums; }
+#books > .card, .book-stats { margin-top: 16px; }
+.book-period select { width: auto; min-height: 42px; padding: 8px 30px 8px 12px; margin: 0; }
+.book-stats { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 14px; }
+.book-stats section { display: grid; align-content: start; gap: 10px; }
+.book-stats strong { font-size: clamp(22px, 2.6vw, 36px); letter-spacing: -.045em; overflow-wrap: anywhere; }
+.book-stats small, .book-line small { font-size: 13px; color: var(--muted); }
+.book-stats section:first-child { background: #234637; color: white; border: none; }
+.book-stats section:first-child strong { font: 450 clamp(36px, 3.8vw, 52px)/1 "Newsreader",Georgia,serif; }
+.book-stats section:first-child small { color: #d4e2d4; }
+#books .note { font-size: 13px; }
+#book-log .pair { grid-template-columns: minmax(0,2fr) minmax(0,1fr); margin-bottom: 12px; }
+#books .pair > :is(input,select) { min-width: 0; margin: 0; }
+#books .plain { color: var(--accent); min-height: 38px; }
+.book-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 0; border-top: 1px solid var(--line); }
+.book-line > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.book-line small { display: block; margin-top: 3px; }
+.book-line > strong { text-align: right; }
+.book-line.positive > strong { color: #28633d; }
+.book-line > .plain { font-size: 13px; }
+#book-breakdown { margin-top: 14px; }
+#book-review { border-color: #89a391; scroll-margin-top: 76px; }
+.incoming-only, .reserve-row label { display: flex; align-items: center; gap: 8px; }
+#books #reserve-rate { display: inline-block; width: 78px; margin: 0; }
+.reserve-row { border-top: 1px solid var(--line); padding-top: 12px; }
+.reserve-row label { margin: 0; }
+#reserve-total { color: var(--accent); font-weight: 600; font-size: 18px; }
+#book-lines > p { padding: 12px 0; color: var(--muted); }
+#book-file { font-size: 13px; }
+#books dialog { margin: auto; width: min(460px, calc(100% - 24px)); max-width: none; padding: clamp(16px, 4vw, 28px); border-radius: 18px; color: inherit; border: none; }
+#books dialog::backdrop { background: #1b241e80; }
+#books dialog :is(select,input) { min-width: 0; font-size: 16px; }
+#books dialog [type=date] { font-size: 14px; }
+#books dialog .button { width: 100%; }
+#entry-bank, #entry-hint, #upload-error { overflow-wrap: anywhere; }
+#books #upload-error, #books .warning { color: #913923; }
+@media (max-width:760px) {
+  .book-stats { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+  .book-stats section { padding: 14px; gap: 4px; }
+  .book-stats section:first-child { grid-column: 1/-1; padding: 18px; gap: 9px; }
+  #books .title { gap: 12px; }
+  #books .tools { width: 100%; }
+  #books .tools .button { flex: 1; padding-inline: 8px; }
+  #books .row { gap: 6px; }
+  .book-period select { padding-inline: 7px; font-size: 13px; }
+  .book-line { flex-wrap: wrap; gap: 8px; }
+  .book-line small { font-size: 12px; }
+  #book-preview .book-line > span { flex-basis: 65%; }
+  #book-preview .plain { width: 45%; background: #f1f4ec; border-radius: 8px; text-decoration: none; min-height: 44px; }
+  #book-log .pair { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #book-log .pair > select { font-size: 14px; }
+}
+@media (max-width:390px) {
+  #entry-form .pair { grid-template-columns: 1fr; gap: 0; }
+  #book-log .pair { grid-template-columns: 1fr; }
+}
+.book-output { margin: 8px 0 14px; }
+.book-output span { color: var(--muted); font-size: 12px; }
+#studio-menu { display: none; }
+#mobile-nav { margin: auto auto calc(12px + env(safe-area-inset-bottom)); background: white; color: var(--ink); padding: 20px; border: none; width: min(430px,calc(100% - 24px)); max-width: none; border-radius: 20px; }
+#mobile-nav::backdrop { background: #181e19a6; }
+#mobile-nav .plain { min-height: 44px; }
+#nav-links { display: grid; gap: 6px; margin-top: 12px; }
+#nav-links a { display: flex; align-items: center; gap: 14px; color: var(--ink); min-height: 46px; border-radius: 10px; padding: 10px 14px; text-decoration: none; font-size: 16px; }
+#nav-links [aria-current], #nav-links a:hover, #studio-menu.current { background: #e6eee3; color: var(--accent); }
+@media (max-width:960px) {
+  .workspace { grid-template-columns: repeat(5,minmax(0,1fr)); }
+  #enquiries-tab, #settings-tab { display: none; }
+  #studio-menu { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 46px; border-radius: 10px; color: var(--muted); font-weight: 500; gap: 3px; }
+  .workspace a, #studio-menu { font-size: clamp(11px,3vw,12px); }
+}
+
+#purchases summary { color:var(--accent); cursor:pointer; font-weight:600; padding:8px 0; }
+#purchases .pair { margin:10px 0; grid-template-columns:repeat(2,minmax(0,1fr)); }
+#bill-search { margin:0 0 12px; }
+#bill-profile, #bill-detail, #bill-context, #bill-feedback { overflow-wrap:anywhere; }
+#bill-profile:empty, #bill-feedback:empty { display:none; }
+#bill-editor fieldset { min-width:0; margin:0; padding:0; border:0; }
+#bill-editor .bill-upload { background:#f1f4ed; padding:12px; border-radius:12px; }
+#bill-editor .bill-upload input { padding:8px; font-size:14px; }
+.bill-upload small { display:block; font-weight:400; margin-top:6px; color:var(--muted); line-height:1.4; }
+#bill-editor .button, #bill-detail .button { margin-top:12px; }
+#bill-feedback { margin:10px 0 0; }
+#bill-detail h2 { min-width:0; flex:1; }
+#bill-detail .row:has(.plain + .plain) { flex-wrap:wrap; }
+#bill-list .book-line { width:100%; text-align:left; color:inherit; border-radius:0; }
+#bill-list .book-line:hover { background:#f6f8f3; }
+#bill-list .book-line strong { max-width:46%; overflow-wrap:anywhere; }
+#bill-summary strong { color:var(--ink); font-size:16px; }
+@media (max-width:420px) {
+  #purchases .pair { grid-template-columns:minmax(0,1fr); gap:8px; }
+  #purchases .button { padding:8px 12px; }
+}
+
+#bill-party summary { font-size:13px; margin-top:10px; cursor:pointer; color:var(--accent); }
+#bill-editor label { margin-top:10px; }
+#bill-editor .note { margin:8px 0; }
+#bill-editor .pair [type=date] { padding-inline:6px; }
+@media (max-width:365px) {
+  #bill-form .pair { grid-template-columns:minmax(0,1fr); gap:0; }
+}

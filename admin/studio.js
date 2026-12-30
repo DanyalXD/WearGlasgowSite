@@ -18,9 +18,11 @@ function clearDashboard() {
   navigation++;
   pending.clear();
   diaryAt = inboxAt = 0;
+  mobileNav.close();
   overview.reset();
   quickInvoice = false;
   invoices?.reset();
+  books?.reset();
   route = "";
   $("sidebar").hidden = $("page-wait").hidden = true;
   $("login-bar").hidden = false;
@@ -47,7 +49,7 @@ async function request(action, data = {}, endpoint = "studioAdmin") {
   const active = session;
   const token = await auth.currentUser.getIdToken();
   const res = await fetch(new URL(endpoint, window.WEAR_CONTACT.endpoint), {
-    method: "POST", credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(60000),
+    method: "POST", credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(endpoint === "studioBills" ? 110000 : 60000),
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
     body: JSON.stringify({ ...data, action })
   });
@@ -231,11 +233,30 @@ async function inbox(append = false) {
   displayInbox();
 }
 $("more").onclick = () => run(() => inbox(true));
-const sections = { home: "overview", diary: "diary", enquiries: "enquiries", invoices: "billing", settings: "preferences" };
+const sections = { home: "overview", diary: "diary", enquiries: "enquiries", invoices: "billing", finance: "books", settings: "preferences" };
 const menu = document.querySelector(".workspace");
 const links = [...menu.querySelectorAll("a")];
+const mobileNav = $("mobile-nav");
+for (const link of links) {
+  const copy = link.cloneNode(true);
+  copy.removeAttribute("id");
+  copy.onclick = () => mobileNav.close();
+  $("nav-links").append(copy);
+}
+const compactNav = matchMedia("(max-width: 960px)");
+compactNav.onchange = () => mobileNav.close();
+$("studio-menu").onclick = () => {
+  for (const link of $("nav-links").children) {
+    if (link.hash === "#" + route) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  say("");
+  mobileNav.showModal();
+};
+$("close-nav").onclick = () => mobileNav.close();
+mobileNav.onclick = e => { if (e.target === mobileNav) mobileNav.close(); };
 const pending = new Map();
-let route = "", navigation = 0, invoices, diaryAt = 0, inboxAt = 0;
+let route = "", navigation = 0, invoices, books, diaryAt = 0, inboxAt = 0;
 const overview = setupOverview({
   request, run,
   composing: id => invoices?.composing(id),
@@ -266,9 +287,20 @@ function sectionData(name) {
   async function read() {
     if (key === "home") return overview.load();
     if (key === "enquiries") return inbox();
+    if (key === "finance") {
+      const [module, data] = await Promise.all([import("./books.js?v=2"), request("books", {}, "studioInvoices")]);
+      if (active !== session || route !== "finance") return;
+      books ??= module.setupBooks({
+        request, run, say,
+        composing: id => invoices?.composing(id),
+        paid: invoice => { overview.invalidate(); invoices?.paymentUpdated(invoice); }
+      });
+      books.populate(data);
+      return;
+    }
     if (key === "invoices") {
       const [module, data] = await Promise.all([
-        import("./invoices.js?v=7"), request("list", {}, "studioInvoices")
+        import("./invoices.js?v=8"), request("list", {}, "studioInvoices")
       ]);
       if (active !== session) return;
       invoices ??= module.setupInvoices({ request, run, say, overview });
@@ -288,6 +320,7 @@ function sectionData(name) {
 }
 
 async function navigate() {
+  mobileNav.close();
   dismissConfirmation();
   overview.closePayments();
   if (!auth?.currentUser) return;
@@ -297,6 +330,8 @@ async function navigate() {
   }
   const ticket = ++navigation;
   route = sectionName();
+  if (route !== "finance") books?.reset();
+  $("studio-menu").classList.toggle("current", ["enquiries","settings"].includes(route));
   const createInvoice = quickInvoice && route === "invoices";
   quickInvoice = false;
   if (route === "home") $("quick-invoice").textContent = $("invoice-list").hidden ? "Resume invoice" : "+ New invoice";

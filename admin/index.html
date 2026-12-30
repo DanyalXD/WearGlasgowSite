@@ -23,8 +23,9 @@
   <link rel="stylesheet" href="../css/style.css">
   <link rel="stylesheet" href="../css/dates.css">
   <link rel="stylesheet" href="studio.css?v=5">
-  <link rel="stylesheet" href="invoices.css?v=7">
+  <link rel="stylesheet" href="invoices.css?v=8">
   <link rel="stylesheet" href="overview.css?v=1">
+  <link rel="stylesheet" href="books.css?v=2">
   <link rel="modulepreload" href="overview.js?v=1">
   <link rel="stylesheet" href="confirmation.css?v=1">
 </head>
@@ -37,8 +38,14 @@
         <a id="diary-tab" href="#diary"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg>Diary</a>
         <a id="enquiries-tab" href="#enquiries"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 14 6 4h12l3 10v6H3zM3 14h5l2 3h4l2-3h5"/></svg>Enquiries</a>
         <a id="invoice-tab" href="#invoices"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h6m-6 4h2"/></svg>Invoices</a>
+        <a id="finance-tab" href="#finance"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M15 8c0-3-5-3-5 0v5l-1 3h6m-7-5h5"/></svg>Finance</a>
         <a id="settings-tab" href="#settings"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h3m4 0h11M3 17h11m4 0h3"/><circle cx="8" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/></svg>Settings</a>
+        <button type="button" id="studio-menu" aria-haspopup="dialog" aria-controls="mobile-nav"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>Menu</button>
     </nav>
+    <dialog id="mobile-nav" aria-labelledby="nav-title">
+      <div class="row"><h2 id="nav-title">Studio menu</h2><button class="plain" id="close-nav">Close</button></div>
+      <div id="nav-links"></div>
+    </dialog>
     <div class="account">
       <a href="../" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5H4v15h15v-8M10 14 21 3m-8 0h8v8"/></svg>View website</a>
       <span id="user-label"></span>
@@ -100,6 +107,149 @@
           <h2>Recent activity</h2>
           <div id="activity-list"></div>
         </section>
+      </section>
+      <section id="books" hidden>
+        <div class="title row">
+          <div><h1>Finance</h1><p class="subline">Sole trader · Cash basis · No VAT</p></div>
+          <div class="row tools">
+            <button class="button" id="bank-import">Import CSV</button>
+            <button class="button primary" id="book-add">+ Add entry</button>
+          </div>
+        </div>
+        <div class="row book-period">
+          <div class="row">
+            <select id="book-year" aria-label="Tax year"></select>
+            <select id="book-month" aria-label="Period"></select>
+          </div>
+          <button id="book-refresh" class="plain">Refresh</button>
+        </div>
+        <div class="book-stats">
+          <section class="card"><span>Cash profit</span><strong id="book-profit"></strong><small id="book-range"></small></section>
+          <section class="card"><span>Income</span><strong id="book-income"></strong><small>After refunds</small></section>
+          <section class="card"><span>Expenses</span><strong id="book-expenses"></strong><small>After supplier refunds</small></section>
+        </div>
+        <div class="row book-output">
+          <button id="book-full" class="plain">Export full tax year</button>
+          <span>Excel · CSV · MTD figures</span>
+        </div>
+        <dialog id="export-panel" aria-labelledby="export-title">
+          <div class="row"><h2 id="export-title">Export books</h2><button class="plain" id="export-close">Close</button></div>
+          <p id="export-period" class="note"></p>
+          <p>Includes the cashbook, journals, trial balance, invoices, supplier bills, payment history and Self Assessment figures. Filters and unconfirmed CSV rows are excluded.</p>
+          <label>File<select id="export-format">
+            <option value="zip">Full books · Excel and CSV files (.zip)</option>
+            <option value="xlsx">Excel workbook (.xlsx)</option>
+            <option value="mtd">MTD cumulative totals (.csv)</option>
+          </select></label>
+          <label class="incoming-only" id="export-copy"><input type="checkbox" id="export-originals" checked> Include original supplier documents</label>
+          <p class="note">Standard 6 April periods. Quarterly totals cover completed periods only. Check the categories and use <a href="https://www.gov.uk/guidance/choose-the-right-software-for-making-tax-digital-for-income-tax" target="_blank" rel="noopener">HMRC-compatible software</a> to file. Check its import format first.</p>
+          <button class="button primary" id="export-go">Download</button>
+        </dialog>
+        <section class="card" id="purchases">
+          <div class="row"><h2>Supplier bills</h2><button class="button" id="bill-add">+ Add bill</button></div>
+          <p class="note" id="bill-summary"></p>
+          <details id="bill-history">
+            <summary>View bills</summary>
+            <div class="pair">
+              <select id="bill-supplier" aria-label="Supplier"></select>
+              <select id="bill-status" aria-label="Bill status">
+                <option value="">All bills</option><option value="open">Outstanding</option>
+                <option value="late">Overdue</option><option value="soon">Due in 7 days</option>
+                <option value="settled">Settled</option><option value="cancelled">Cancelled</option>
+              </select>
+            </div>
+            <p id="bill-profile" class="note"></p>
+            <input type="search" placeholder="Supplier or reference" aria-label="Search bills" id="bill-search">
+            <div id="bill-list"></div>
+            <button id="bill-more" class="plain">Show more</button>
+          </details>
+        </section>
+        <dialog id="bill-editor" aria-labelledby="bill-title">
+          <form id="bill-form" autocomplete="off">
+            <div class="row"><h2 id="bill-title">Add bill</h2><button id="bill-close" class="plain" type="button">Cancel</button></div>
+            <p class="note" id="bill-context"></p>
+            <fieldset>
+              <label class="bill-upload">Read a PDF or photo
+                <input name="attachment" type="file" accept=".pdf,.png,.jpeg,.jpg,application/pdf,image/jpeg,image/png">
+                <small>Optional · Up to 6 MB. Selecting a file sends it to the studio for reading. Saving keeps a private copy.</small>
+              </label>
+              <p id="bill-feedback" role="status" class="note"></p>
+              <div id="bill-party">
+                <label>Supplier<input name="supplier" maxlength="100" list="supplier-names" required></label>
+                <datalist id="supplier-names"></datalist>
+                <details><summary>Supplier contact (optional)</summary>
+                  <label>Contact<input name="contact" maxlength="160"></label>
+                </details>
+              </div>
+              <div class="pair">
+                <label>Reference<input name="reference" maxlength="60" required></label>
+                <label>Gross total (£)<input name="total" type="number" inputmode="decimal" step=".01" min=".01" required></label>
+              </div>
+              <div class="pair">
+                <label>Issue date<input name="issued" type="date" required></label>
+                <label id="bill-due">Due date<input name="due" type="date" required></label>
+              </div>
+              <label id="bill-category">Category<select name="category" required></select></label>
+              <button id="bill-save" class="button primary">Save bill</button>
+            </fieldset>
+          </form>
+        </dialog>
+        <dialog id="bill-detail" aria-labelledby="bill-name">
+          <div class="row"><h2 id="bill-name"></h2><button class="plain" id="bill-back">Close</button></div>
+          <div id="bill-info"></div>
+        </dialog>
+        <section class="card" id="book-review" hidden>
+          <div class="row"><h2>Review CSV</h2><button class="plain" id="book-clear">Clear import</button></div>
+          <p id="book-progress" class="note" role="status"></p>
+          <div id="book-preview"></div>
+          <button id="review-more" class="plain">Show more</button>
+        </section>
+        <section class="card" id="book-log">
+          <div class="row"><h2>Cashbook</h2><button class="plain" id="book-export">Export CSV</button></div>
+          <p class="note">Includes payments on sent invoices. Drawings, contributions and transfers stay out of profit.</p>
+          <div class="pair">
+            <input id="book-search" type="search" placeholder="Search entries" aria-label="Search cashbook">
+            <select id="book-kind" aria-label="Filter entries"></select>
+          </div>
+          <div id="book-lines"></div>
+          <button id="book-more" class="plain">Show more</button>
+        </section>
+        <section class="card">
+          <div class="row"><h2>Profit &amp; loss</h2><button id="book-report" class="plain">Export report</button></div>
+          <div id="book-breakdown"></div>
+          <div class="row reserve-row">
+            <label for="reserve-rate">Set aside <input type="number" inputmode="decimal" id="reserve-rate" min="0" max="100" step="0.5" placeholder="0"> % of profit</label>
+            <output for="reserve-rate" id="reserve-total"></output>
+          </div>
+          <p class="note">Choose your own savings percentage. This is a planning figure only. Check allowable costs and tax separately.</p>
+        </section>
+        <dialog id="book-editor" aria-labelledby="entry-heading">
+          <form id="entry-form" autocomplete="off">
+            <div class="row"><h2 id="entry-heading">New entry</h2><button id="entry-close" class="plain" type="button">Cancel</button></div>
+            <p id="entry-bank" class="note"></p>
+            <div class="pair">
+              <label>Date<input type="date" name="date" min="1900-01-01" required></label>
+              <label>Amount (£)<input type="number" name="amount" inputmode="decimal" step=".01" min=".01" max="99999999.99" required></label>
+            </div>
+            <label>Type<select name="kind" required></select></label>
+            <label id="entry-invoice">Sent invoice<select name="invoice" required></select></label>
+            <label id="entry-bill">Supplier bill<select name="bill" required></select></label>
+            <label id="entry-category">Category<select name="category" required></select></label>
+            <label id="entry-desc">Business description<input name="description" maxlength="160" placeholder="Supplier, item or receipt reference" required></label>
+            <p class="note" id="entry-hint"></p>
+            <button class="button primary">Review entry</button>
+          </form>
+        </dialog>
+        <dialog id="book-upload" aria-labelledby="upload-heading">
+          <div class="row"><h2 id="upload-heading">Import CSV</h2><button class="plain" id="upload-close">Cancel</button></div>
+          <p class="note">Select a Nationwide transaction export or a spreadsheet saved as CSV. Use Date, Description and Amount (negative for costs), or Paid in and Paid out. Use UK dates or YYYY-MM-DD.</p>
+          <button class="plain" id="upload-example">Download example CSV</button>
+          <label class="incoming-only"><input id="bank-incoming" type="checkbox" checked> Incoming payments only</label>
+          <p class="note" id="bank-scope">Outgoing transactions are excluded. Skip any personal payments in. Untick to review expenses too.</p>
+          <label>Choose file<input id="book-file" type="file" accept=".csv,text/csv"></label>
+          <p class="note">Only entries you confirm go to Firebase and both admins. The file stays on your device. Leaving Finance clears the preview.</p>
+          <p role="alert" id="upload-error"></p>
+        </dialog>
       </section>
       <div id="diary" hidden>
         <div class="row title">
@@ -340,7 +490,8 @@
             <div id="email-details">
               <div class="row"><strong id="email-to"></strong><button class="plain" type="button" id="copy-to">Copy address</button></div>
               <button class="attachment" type="button" id="attachment"></button>
-              <p class="note" id="email-note"></p>
+              <button class="plain" type="button" id="mailto">Open pre-filled email ↗</button>
+              <p class="note">Opens your mail app with the recipient, subject and message. Download the PDF above and attach it yourself.</p>
             </div>
             <div id="email-help">
               <h2>Personalise your emails</h2>
@@ -353,14 +504,10 @@
               <button class="plain" type="button" id="copy-subject">Copy subject</button>
               <button class="plain" type="button" id="copy-body">Copy message</button>
             </div>
+            <p class="note" id="email-note" role="status"></p>
             <button id="email-submit" class="button primary">Save template</button>
             <div id="mail-options">
               <button id="download-draft" type="button" class="plain">Download email with attachment (.eml)</button>
-              <details>
-                <summary>Mail app didn’t pick up the attachment?</summary>
-                <p>Download the PDF above, then open your email app below and attach the file manually.</p>
-                <button class="plain" type="button" id="mailto">Open email without attachment ↗</button>
-              </details>
               <p class="note">After sending in your mail app, choose Mark as sent on the invoice or in its three-dot menu in Invoice history.</p>
             </div>
           </form>
@@ -407,6 +554,6 @@
   <script src="../js/contact-config.js"></script>
   <script src="../js/studio-dates.js"></script>
   <script src="config.js"></script>
-  <script type="module" src="studio.js?v=7"></script>
+  <script type="module" src="studio.js?v=10"></script>
 </body>
 </html>

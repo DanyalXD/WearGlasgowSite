@@ -75,10 +75,13 @@ names, dates and decisions for counts, activity and upcoming bookings.
   Firestore holds invoice data, payment records and templates. Exports downloaded to your
   device or added to messages are subject to your device and mail storage settings.
 - Use Email template to insert fields like `{{client}}`, `{{number}}`, `{{total}}`,
-  `{{paid}}`, `{{balance}}` and `{{due}}`. Check the preview before sharing. File sharing varies by device,
-  so check the recipient, subject, message and attachment in your email app.
-  Open the .eml draft in a compatible mail app, or download the PDF and attach it
-  manually if needed. The website never sends mail on your behalf for invoices.
+  `{{paid}}`, `{{balance}}` and `{{due}}`.
+  **Copy address & share PDF** copies the client’s email address before opening
+  the share sheet. Choose a mail app and paste the address into **To**. Check the
+  message and PDF because some apps only accept the file.
+  **Open pre-filled email** fills the recipient, subject and message. Download
+  and attach the PDF manually. A compatible mail app can also open the .eml
+  draft with both the recipient and attachment. Review before sending.
   Choose **Mark as sent** in the editor or the draft’s three-dot menu in
   Invoice history. Confirming locks the invoice against edits without sending mail.
 
@@ -106,3 +109,87 @@ names, dates and decisions for counts, activity and upcoming bookings.
 Open https://wearglasgow.co.uk/admin/ in a regular browser window. In **Settings**, choose **Install app** when offered. On Android, Chrome also offers **Add to Home screen → Install** in its menu. On iPhone or iPad, use Safari’s **Share → Add to Home Screen**. Launch the installed app and sign in with an approved account if prompted.
 
 The manifest and service worker are scoped to `/admin/`. The app needs internet access. The worker provides a static retry screen for failed page loads and does not store customer records, invoices, tokens or PDFs. No Firebase deployment is required to update the app shell.
+
+## Finance for a non-VAT-registered sole trader
+
+The private studioInvoices function reads invoice payments and stores confirmed
+cashbook entries under websiteStudioPrivate/cashbook/entries. Both verified
+studio admins share the business ledger. No new client Firestore access or
+database seed is needed. Finance uses the GBP amount actually received or
+paid, with no VAT split. The existing optional VAT setting in the invoice
+editor remains available. A draft or an unpaid invoice does not create income.
+
+- Enter expenses, non-invoiced income, refunds, contributions, drawings and
+  transfers under **Finance → Add entry**. Use **Record payment** on the invoice
+  for a manual invoice receipt. Record only the business portion of a mixed
+  cost. Owner funding, drawings and transfers stay outside profit.
+- A paid invoice appears automatically. Use the invoice's payment history to
+  void a mistaken payment. For another entry, choose **Void**, then record the
+  replacement. A void preserves the original and removes it from totals.
+- Export a Nationwide transaction CSV or save a spreadsheet as CSV. Use Date,
+  Description and either a signed Amount or separate Paid in and Paid out.
+  Use DD/MM/YYYY or YYYY-MM-DD dates. Supports up to 5,000 rows and 2 MB.
+  **Incoming payments only** resets to on each time. For more privacy, filter
+  the source export too. Personal credits may still appear. Skip private rows.
+- The browser parses the file in memory. Leaving Finance clears the preview.
+  Only a confirmed row sends business data and a duplicate detection key.
+  Check the description before saving. Imported invoice matches use the
+  invoice details instead of storing the bank description.
+- Check suggestions against the invoice and payment history. Skip a payment
+  already recorded manually. Duplicate detection uses date, signed amount,
+  normalised description and occurrence within the file. Changing the export
+  or overlapping identical transactions may require manual review. A voided
+  import key is retained. Enter its correction manually.
+- **Export full tax year** re-reads all invoice pages and ignores month, search
+  and status filters. The Excel workbook and ZIP contain business and customer
+  data. Protect downloaded files. Cash and bank are pooled. The trial balance
+  covers movements in the selected period and does not include opening balances.
+  The current year runs through today. Keep source records and receipts separately.
+- **MTD cumulative** includes only completed standard periods beginning on
+  6 April. Each row is cumulative, so do not sum them. This version does not
+  cover calendar update periods, property, other income sources or tax adjustments.
+  Review category suggestions, capital items and the business share of costs.
+  The reserve percentage is a personal planning choice.
+- This app does not submit returns or quarterly updates. Use compatible software
+  that supports importing these records and check its column mapping. Preserve
+  digital links by importing the data instead of retyping figures. Confirm any
+  corrections to previously submitted periods in the filing software.
+
+[HMRC digital record keeping](https://www.gov.uk/guidance/use-making-tax-digital-for-income-tax/create-digital-records)
+· [Quarterly updates](https://www.gov.uk/guidance/use-making-tax-digital-for-income-tax/send-quarterly-updates)
+· [Income and expense categories](https://www.gov.uk/government/publications/update-notice-for-making-tax-digital-for-income-tax/making-tax-digital-for-income-tax-update-notice)
+· [Choosing software](https://www.gov.uk/guidance/choose-the-right-software-for-making-tax-digital-for-income-tax)
+
+The browser export loads a local copy of fflate 0.8.4 from the version in
+functions/package-lock.json, with the MIT licence in admin/vendor.
+
+### Supplier bills
+
+Use Finance → Supplier bills → Add bill. Choose a PDF, PNG or JPEG up to
+6 MiB, or enter the details manually. Selecting a document sends it to the
+authenticated studioBills function. Text extraction covers the first five
+PDF pages. For a PDF with little readable text, English OCR runs on the first
+page only. Image files use the same OCR engine. Check the supplier, reference,
+dates and gross GBP amount before saving. The app reuses contacts and expense
+categories from previous bills. Email forwarding is off.
+
+- Bills and credits are stored under websiteStudioPrivate/cashbook/bills.
+  The separate private Google Cloud Storage bucket
+  wearglasgow-private-bills-698396098493 stores original files on save only.
+  Keep uniform bucket access and public access prevention enabled. The runtime
+  identity needs object read, create and delete access. Downloads require
+  studio admin authentication. Back up both Firestore and original files.
+- Deploy studioBills and studioInvoices together from the website-contact
+  codebase. Dependencies include local English language data and native PDF
+  and image libraries. Install from the lockfile with optional dependencies.
+- Outstanding and overdue figures cover all dates. Select a bill to record
+  full or partial payments, apply credit notes up to the remaining balance,
+  or download the original. To correct a bill, void its payments and credits,
+  cancel it and re-enter the correct details. Keep cancelled originals separately
+  before reusing the same reference. Use Supplier refund for cash actually returned.
+- Only payments enter cash-basis expenses. For CSV payments, untick Incoming
+  payments only, choose the correct supplier bill and confirm the match.
+  Skip payments already entered manually. Credit notes reduce what is owed.
+- Full tax-year ZIPs can include original supplier files. If a large export
+  exceeds available device memory, export without originals and download
+  documents from the bill records separately. Keep downloaded files secure.
