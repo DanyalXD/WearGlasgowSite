@@ -1,22 +1,26 @@
 {
-    "name":  "wearglasgow-contact-functions",
-    "private":  true,
-    "version":  "1.0.0",
-    "main":  "index.js",
-    "engines":  {
-                    "node":  "22"
-                },
-    "scripts":  {
-                    "test":  "node --test *.test.js",
-                    "check":  "node --check index.js \u0026\u0026 node --check contact.js"
-                },
-    "dependencies":  {
-                         "firebase-admin":  "14.3.0",
-                         "firebase-functions":  "7.3.2",
-                         "nodemailer":  "10.0.1",
-                         "pdfkit":  "0.21.0"
-                     },
-    "overrides":  {
-                      "uuid":  "^11.1.1"
-                  }
+    "name": "wearglasgow-contact-functions",
+    "private": true,
+    "version": "1.0.0",
+    "main": "index.js",
+    "engines": {
+        "node": "22"
+    },
+    "scripts": {
+        "test": "node --test *.test.js",
+        "check": "node --check index.js && node --check contact.js"
+    },
+    "dependencies": {
+        "@tesseract.js-data/eng": "1.0.0",
+        "firebase-admin": "14.3.0",
+        "firebase-functions": "7.3.2",
+        "nodemailer": "10.0.1",
+        "pdf-parse": "2.4.5",
+        "pdfkit": "0.21.0",
+        "sharp": "0.35.6",
+        "tesseract.js": "7.0.0"
+    },
+    "overrides": {
+        "uuid": "^11.1.1"
+    }
 }

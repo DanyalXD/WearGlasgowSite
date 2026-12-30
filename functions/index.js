@@ -116,3 +116,9 @@ exports.studioInvoices = onRequest({
   ...studioOptions, timeoutSeconds: 60, memory: "512MiB", concurrency: 8
 }, adminHandler(db, getAuth(), origins, (database, body, uid) =>
   require("./invoices").invoiceAction(database, body, uid), 64000));
+
+// Separate authenticated handler for supplier uploads. No public links or mailbox access.
+exports.studioBills = onRequest({
+  ...studioOptions, memory: "1GiB", timeoutSeconds: 90, concurrency: 1
+}, adminHandler(db, getAuth(), origins, (database, body, uid) =>
+  require("./bills").billAction(database, body, uid), 8500000));

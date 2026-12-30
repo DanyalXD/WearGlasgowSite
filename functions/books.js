@@ -4,9 +4,7 @@ const { requireValue } = require("./studio");
 const { validDate, londonDay } = require("./availability");
 const { applyPayment } = require("./studio-overview");
 
-const costs = ["Fabric & materials", "Tools & equipment", "Repairs", "Studio rent", "Utilities",
-  "Postage", "Travel", "Insurance", "Marketing", "Professional fees", "Subcontractors",
-  "Software", "Bank charges", "Other costs"];
+const { costs, bills, applyBillPayment } = require("./bills");
 // Each entry posts one side to the studio's pooled cash account and the other
 // to the named nominal account. Amounts are always positive integer pence.
 const types = {
@@ -27,15 +25,16 @@ const collection = db => db.collection("websiteStudioPrivate").doc("cashbook").c
 function posting(row) {
   const { id, date, kind, category, amount, description, voidedAt, bankKey } = row;
   const incoming = kind === "invoice" || types[kind].sign === 1;
-  return { id, date, kind, category, amount, description, voidedAt, bankKey,
+  return { id, billId:row.billId, date, kind, category, amount, description, voidedAt, bankKey,
     debit: incoming ? "Cash & bank" : category, credit: incoming ? category : "Cash & bank" };
 }
 
 async function readBooks(db) {
-  const [ledger, sent] = await Promise.all([
+  const [ledger, sent, purchases] = await Promise.all([
     collection(db).get(),
     db.collection("websiteInvoices").where("status", "==", "sent")
-      .select("number", "client", "version", "total", "paid", "payments", "issued").get()
+      .select("number", "client", "version", "total", "paid", "payments", "issued").get(),
+    bills(db).get()
   ]);
   const entries = [], open = [], imported = [];
   for (const doc of ledger.docs) {
@@ -53,7 +52,7 @@ async function readBooks(db) {
         voidedAt: p.voidedAt }));
     }
   }
-  return { types, entries, open, imported, today: londonDay.format(new Date()) };
+  return { bills:purchases.docs.map(d=>d.data()), types, entries, open, imported, today: londonDay.format(new Date()) };
 }
 
 async function writeBook(db, body, uid) {
@@ -67,8 +66,9 @@ async function writeBook(db, body, uid) {
       requireValue(row && !row.voidedAt && row.kind !== "invoice",
         "Refresh Finance. Only active, non-invoice entries can be voided here.", 409);
       const corrected = { ...row, voidedAt: now, voidedBy: uid };
+      const bill = row.billId ? await applyBillPayment(db,tx,row,body,true) : null;
       tx.set(ref, corrected);
-      return { entry: posting(corrected) };
+      return { entry: posting(corrected), bill };
     });
   }
   requireValue(body.action === "addBook");
@@ -77,7 +77,9 @@ async function writeBook(db, body, uid) {
   requireValue(Number.isSafeInteger(amount) && amount > 0 && amount < 10000000000, "Check the amount.");
   const record = { id, kind, amount, date, createdAt: now, createdBy: uid };
   if (bankKey) record.bankKey = bankKey;
-  if (kind === "invoice") {
+  if (body.billId !== undefined) {
+    requireValue(kind === "expense" && typeof body.billId === "string" && body.billId.length === 64);
+  } else if (kind === "invoice") {
     requireValue(bankKey && matches(uuid, body.invoiceId));
   } else {
     requireValue(Object.hasOwn(types, kind) && types[kind].categories.includes(category), "Choose a category.");
@@ -99,8 +101,9 @@ async function writeBook(db, body, uid) {
       tx.set(ref, { ...record, invoiceId: invoice.id, paymentId: payment.id });
       return { invoice: updated };
     }
+    const bill = body.billId ? await applyBillPayment(db,tx,record,body) : null;
     tx.set(ref, record);
-    return { entry: posting(record) };
+    return { entry: posting(record), bill };
   });
 }
 module.exports = { readBooks, writeBook };
