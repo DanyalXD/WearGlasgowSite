@@ -54,8 +54,8 @@ export function workbook(tables) {
   return pack(files);
 }
 
-export function archive(tables) {
-  const files = { "Wear Glasgow.xlsx": workbook(tables) };
+export function archive(tables,documents={}) {
+  const files = { ...documents, "Wear Glasgow.xlsx": workbook(tables) };
   for (const [name,rows] of Object.entries(tables)) files[name+".csv"]="\uFEFF"+asCSV(rows);
   return pack(files);
 }

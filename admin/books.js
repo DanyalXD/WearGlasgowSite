@@ -1,3 +1,4 @@
+import { setupBills, balance, payable, matchBill } from "./bills.js?v=1";
 import { confirmAction } from "./confirmation.js?v=1";
 import { taxYear, totals, parseStatement, identify, suggestion, asCSV } from "./book-data.js?v=1";
 
@@ -39,11 +40,18 @@ export function setupBooks({ request, run, say, composing, paid }) {
   const upload = $("book-upload"), input = $("book-file");
   let book, period, types, editing, report, candidates = [], limit = 25, reviewLimit = 10, serial = 0;
 
+  const bills = setupBills({request,run,say,book:()=>book,update:updateBill,pay:b=>edit(null,b),
+    money,day,node,line,button,options,saveFile});
+  function updateBill(bill) {
+    book.bills = [bill,...book.bills.filter(b=>b.id!==bill.id)];
+    populate(book);
+  }
   function closeEntry() {
     editor.close();
     editing = null;
     form.reset();
     f.invoice.replaceChildren();
+    f.bill.replaceChildren();
     $("entry-hint").textContent = $("entry-bank").textContent = "";
   }
   function clearImport() {
@@ -57,6 +65,7 @@ export function setupBooks({ request, run, say, composing, paid }) {
     $("book-progress").textContent = "";
   }
   function reset() {
+    bills.reset();
     $("export-panel").close();
     $("export-period").textContent = "";
     clearImport();
@@ -69,9 +78,12 @@ export function setupBooks({ request, run, say, composing, paid }) {
   }
   function populate(data) {
     book = data;
+    book.bills ??= [];
+    bills.render();
     types = Object.entries(book.types).map(([key, value]) => [key, value.label]);
     const y = taxYear(book.today);
-    const years = new Set([y, y-1, ...book.entries.map(row => taxYear(row.date))]);
+    const years = new Set([y, y-1, ...book.entries.map(row => taxYear(row.date)),
+      ...book.bills.flatMap(b=>[taxYear(b.issued),...b.credits.map(c=>taxYear(c.date))])]);
     const previous = year.value, previousMonth = month.value;
     options(year, [...years].sort((a,b)=>b-a).map(v => [v, yearLabel(v)]));
     if (years.has(Number(previous))) year.value = previous;
@@ -153,11 +165,13 @@ export function setupBooks({ request, run, say, composing, paid }) {
   $("book-report").onclick = () => download("WG-profit-" + (month.value || year.value),
     [[$("book-range").textContent,"GBP"], ...report]);
 
+  $("export-format").onchange=()=>{ $("export-copy").hidden=$("export-format").value!=="zip"; };
   $("book-full").onclick = () => {
     const y = Number(year.value);
     const end = (y+1)+"-04-05";
     $("export-period").textContent = "6 April " + y + " – " + day(book.today < end ? book.today : end)
       + (book.today < end ? " · Year to date" : " · Full tax year");
+    $("export-format").onchange();
     $("export-panel").showModal();
   };
   $("export-close").onclick = () => $("export-panel").close();
@@ -166,8 +180,8 @@ export function setupBooks({ request, run, say, composing, paid }) {
     const filename = "Wear-Glasgow-" + y + "-" + (y+1);
     $("export-panel").close();
     run(async () => {
-      const {buildReports} = await import("./book-reports.js?v=1");
-      const {archive,workbook} = await import("./book-files.js?v=1");
+      const {buildReports} = await import("./book-reports.js?v=2");
+      const {archive,workbook} = await import("./book-files.js?v=2");
       const snapshot = await api("books");
       const invoices = [];
       let before;
@@ -176,12 +190,20 @@ export function setupBooks({ request, run, say, composing, paid }) {
         invoices.push(...page.rows);
         before = page.more ? page.rows.at(-1).sequence : null;
       } while (before);
-      const tables = buildReports(snapshot,invoices,y);
+      const originals = [];
+      const tables = buildReports(snapshot,invoices,y,originals);
       if (format === "mtd") {
         if (tables["MTD cumulative"].length === 1) throw Error("The first quarterly period has not ended yet.");
         download(filename+"-MTD",tables["MTD cumulative"]);
       } else {
-        const data = format === "zip" ? archive(tables) : workbook(tables);
+        const documents = {};
+        if (format==="zip" && $("export-originals").checked) {
+          for (const [i,doc] of originals.entries()) {
+            say("Downloading supplier document "+(i+1)+" of "+originals.length+"…");
+            documents[doc.path]=await bills.original(doc.id,doc.creditId);
+          }
+        }
+        const data = format === "zip" ? archive(tables,documents) : workbook(tables);
         const type = format === "zip" ? "application/zip" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
         saveFile(filename+"."+format,new Blob([data],{type}));
       }
@@ -193,8 +215,9 @@ export function setupBooks({ request, run, say, composing, paid }) {
       summary:{label:row.description,detail:day(row.date),value:money(row.amount)},
       message:"Keep the original in Voided and remove it from totals. Add a new entry to replace it."})) return;
     await run(async () => {
-      const {entry} = await api("voidBook",{id:row.id});
+      const {entry,bill} = await api("voidBook",{id:row.id});
       Object.assign(row,entry);
+      if (bill) return updateBill(bill);
       render();
       renderPreview();
     },"Entry voided.");
@@ -206,12 +229,14 @@ export function setupBooks({ request, run, say, composing, paid }) {
     return book.entries.some(r => !r.voidedAt && r.date === bank.date &&
       (r.debit === "Cash & bank" ? r.amount : -r.amount) === bank.signed);
   }
-  function edit(bank) {
+  function edit(bank,preferred) {
+    const choicesDue = payable(book.bills,bank);
+    const selected = preferred || (bank && matchBill(book.bills,bank));
     closeEntry();
     const available = bank ? invoiceChoices(bank) : [];
     const suggested = bank && suggestion(bank,available);
     editing = { bank, id: bank?.key || crypto.randomUUID() };
-    $("entry-heading").textContent = bank ? "Review transaction" : "New entry";
+    $("entry-heading").textContent = bank ? "Review transaction" : preferred ? "Record payment" : "New entry";
     $("entry-bank").hidden = !bank;
     $("entry-bank").textContent = bank?.description || "";
     f.date.max = book.today;
@@ -220,8 +245,15 @@ export function setupBooks({ request, run, say, composing, paid }) {
     f.date.readOnly = f.amount.readOnly = !!bank;
     const choices = bank ? types.filter(([k])=>book.types[k].sign === Math.sign(bank.signed)) : [...types];
     if (available.length) choices.unshift(["invoice","Invoice payment"]);
+    if (choicesDue.length) choices.unshift(["bill","Supplier bill payment"]);
+    options(f.bill,[["","Choose bill"],...choicesDue.map(b=>[b.id,b.supplier+" · "+b.reference+" · "+money(balance(b))])]);
     options(f.kind, [["","Choose type"], ...choices]);
     if (!bank) f.kind.value = "expense";
+    if (selected) {
+      f.kind.value="bill";
+      f.bill.value=selected.id;
+      if (!bank) f.amount.value=(balance(selected)/100).toFixed(2);
+    }
     if (suggested) f.kind.value = "invoice";
     options(f.invoice, [["","Choose invoice"],...available.map(inv =>
       [inv.id, inv.number+" · "+inv.client+" · "+money(inv.balance)])]);
@@ -232,6 +264,10 @@ export function setupBooks({ request, run, say, composing, paid }) {
   }
   function showType() {
     const kind = f.kind.value, type = book.types[kind];
+    $("entry-bill").hidden=f.bill.disabled=kind!=="bill";
+    const b=kind==="bill" && book.bills.find(b=>b.id===f.bill.value);
+    f.amount.max=b?(balance(b)/100).toFixed(2):"99999999.99";
+    f.date.min=b?b.issued:"1900-01-01";
     $("entry-invoice").hidden = f.invoice.disabled = kind !== "invoice";
     $("entry-category").hidden = f.category.disabled = !type;
     $("entry-desc").hidden = f.description.disabled = !type;
@@ -241,11 +277,12 @@ export function setupBooks({ request, run, say, composing, paid }) {
     const duplicate = bank && (bank.repeated || isDuplicate(bank));
     $("entry-hint").classList.toggle("warning", !!duplicate);
     $("entry-hint").textContent = duplicate ? "Possible duplicate. Skip this row if already recorded." :
+      kind === "bill" ? "Record a payment you’ve already made. This adds the expense once." :
       kind === "invoice" ? "This updates the invoice balance and records the payment once." :
       kind === "income" ? "For sales outside invoicing. Use Invoices to record an invoice payment." :
       "Only record business activity. Remove private information from the description.";
   }
-  f.kind.onchange = showType;
+  f.kind.onchange = f.bill.onchange = showType;
   $("book-add").onclick = () => edit(null);
   $("entry-close").onclick = closeEntry;
   editor.oncancel = event => { event.preventDefault(); closeEntry(); };
@@ -257,7 +294,12 @@ export function setupBooks({ request, run, say, composing, paid }) {
     const entry = { id, kind, amount, date };
     if (bank) entry.bankKey = bank.key;
     const invoice = kind === "invoice" && book.open.find(inv=>inv.id === f.invoice.value);
-    if (invoice) {
+    const bill=kind==="bill" && book.bills.find(b=>b.id===f.bill.value);
+    if (bill) {
+      entry.kind="expense";
+      entry.billId=bill.id;
+      entry.version=bill.version;
+    } else if (invoice) {
       entry.invoiceId = invoice.id;
       entry.version = invoice.version;
     } else {
@@ -265,11 +307,12 @@ export function setupBooks({ request, run, say, composing, paid }) {
       entry.description = f.description.value.trim();
     }
     const ok = await confirmAction({
-      title: invoice ? "Match payment?" : "Record entry?", action: invoice ? "Match payment" : "Record entry",
-      summary: { label: invoice ? invoice.number + " · " + invoice.client : entry.description,
-        detail: day(date) + " · " + (invoice ? "Bank transfer" : book.types[kind].label+" · "+entry.category), value: money(amount) },
+      title: bill ? "Record payment?" : invoice ? "Match payment?" : "Record entry?",
+      action: bill ? "Record payment" : invoice ? "Match payment" : "Record entry",
+      summary: { label: bill ? bill.supplier+" · "+bill.reference : invoice ? invoice.number + " · " + invoice.client : entry.description,
+        detail: day(date) + " · " + (bill ? bill.category : invoice ? "Bank transfer" : book.types[kind].label+" · "+entry.category), value: money(amount) },
       message: (bank && (bank.repeated || isDuplicate(bank)) ? "Check this is a separate transaction. " : "") +
-        (invoice ? money(invoice.balance - amount)+" will remain due." : "Both studio admins will see this business entry.")
+        (bill ? money(balance(bill)-amount)+" will remain due. No money will be sent." : invoice ? money(invoice.balance - amount)+" will remain due." : "Both studio admins will see this business entry.")
     });
     if (!ok || editing !== draft) return;
     closeEntry();
@@ -284,12 +327,13 @@ export function setupBooks({ request, run, say, composing, paid }) {
         if (!book.imported.includes(bank.key)) book.imported.push(bank.key);
         candidates = candidates.filter(r=>r.key !== bank.key);
       }
-      populate(book);
+      if (result.bill) updateBill(result.bill);
+      else populate(book);
       if (taxYear(date) !== Number(year.value) || (month.value && month.value !== date.slice(0,7))) {
         year.value = taxYear(date);
         months();
       }
-    },invoice ? "Payment matched to "+invoice.number+"." : "Business entry recorded.");
+    },bill ? "Payment recorded for "+bill.reference+"." : invoice ? "Payment matched to "+invoice.number+"." : "Business entry recorded.");
   };
 
   function renderPreview() {
@@ -302,8 +346,8 @@ export function setupBooks({ request, run, say, composing, paid }) {
     const list = $("book-preview");
     list.replaceChildren();
     for (const bank of candidates.slice(0,reviewLimit)) {
-      const match = suggestion(bank,book.open);
-      const flag = isDuplicate(bank) || bank.repeated ? "Possible duplicate" : match ? "Suggested · "+match.number : "Unmatched";
+      const match = suggestion(bank,book.open) || matchBill(book.bills,bank);
+      const flag = isDuplicate(bank) || bank.repeated ? "Possible duplicate" : match ? "Suggested · "+(match.number || match.reference) : "Unmatched";
       const row = line(bank.description,day(bank.date)+" · "+flag,money(bank.signed));
       row.classList.toggle("positive",bank.signed>0);
       row.append(button("Skip",()=>{

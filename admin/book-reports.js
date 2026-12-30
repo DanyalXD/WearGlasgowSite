@@ -23,7 +23,36 @@ const time = ms => ms ? new Date(ms).toISOString() : "";
 const total = array => array.reduce((a,b)=>a+b,0);
 const source = r => r.bankKey ? "CSV" : r.kind === "invoice" ? "Invoice" : "Manual";
 
-export function buildReports(book, invoices, year) {
+function supplierReports(book,first,cut,originals) {
+  const bills=[["Supplier","Reference","Issued","Due","Category","Gross GBP","Paid GBP","Credit GBP","Outstanding GBP","Status","Payment IDs","Original"]];
+  const credits=[["Supplier","Bill","Credit reference","Date","Credit GBP","Status","Original"]];
+  function attachment(b,c) {
+    const item=c || b;
+    if (!item.file) return "";
+    const name=(b.supplier+"-"+item.reference).replace(/[^a-zA-Z0-9_-]+/g,"_").slice(0,80);
+    const path="Supplier bills/"+name+"-"+(c?.id || b.id).slice(0,16)+"."+item.file.ext;
+    originals.push({path,id:b.id,creditId:c?.id});
+    return path;
+  }
+  for (const b of book.bills || []) {
+    if (b.issued>cut) continue;
+    const payments=book.entries.filter(r=>r.billId===b.id && !r.voidedAt);
+    if (total(payments.map(r=>r.amount))!==b.paid) throw Error("Bill payments changed. Refresh and retry.");
+    const byCut=payments.filter(r=>r.date<=cut);
+    const notes=b.credits.filter(c=>c.date<=cut);
+    const paid=total(byCut.map(r=>r.amount)), credited=total(notes.filter(c=>!c.voidedAt).map(c=>c.amount));
+    const outstanding=b.cancelledAt?0:b.total-paid-credited;
+    if (b.issued<first && !outstanding && ![...notes,...byCut].some(r=>r.date>=first)) continue;
+    bills.push([b.supplier,b.reference,b.issued,b.due,b.category,b.total,paid,credited,outstanding,
+      b.cancelledAt?"Cancelled":!outstanding?"Settled":paid?"Part paid":"Unpaid",
+      byCut.map(r=>r.id).join(", "),attachment(b)]);
+    for (const c of notes) credits.push([b.supplier,b.reference,c.reference,c.date,c.amount,
+      c.voidedAt?"Voided":"Active",attachment(b,c)]);
+  }
+  return bills.length>1 ? {"Supplier bills":bills,"Supplier credits":credits} : {};
+}
+
+export function buildReports(book, invoices, year, originals=[]) {
   const first = year+"-04-06", last = (year+1)+"-04-05";
   const ends = [year+"-07-05", year+"-10-05", (year+1)+"-01-05", last];
   const cut = book.today < last ? book.today : last;
@@ -114,6 +143,7 @@ export function buildReports(book, invoices, year) {
       ["Quarterly amounts","Cumulative from 6 April. Do not add the rows together."],
       ["Trial balance","Movement only. No opening balances. Cash and bank are combined."],
       ["Invoices","Sent invoices issued, outstanding or paid in this period. Excludes drafts."],
+      ["Supplier bills","Balances at cut-off. Only payments affect expenses. Original files are optional in ZIP exports."],
       ["Corrections","Voids excluded from totals. Reports reflect current corrections."],
       ["Privacy","Contains business and customer data. Store and transfer securely."]],
     "Self Assessment": [["Business figures before adjustments","GBP"],...yearFigures,
@@ -123,6 +153,7 @@ export function buildReports(book, invoices, year) {
     "Profit and loss": [["Studio category","GBP"],["Income after refunds",income],...[...categories],
       ["Total expenses",expenses],["Cash profit",profit]],
     "Cashbook": ledger, "Journal": journal, "Trial balance": trial, "Invoices": sales,
-    "Invoice items": items, "Payments": payments, "Voids": voids, "Review": adjustments
+    "Invoice items": items, "Payments": payments, "Voids": voids, "Review": adjustments,
+    ...supplierReports(book,first,cut,originals)
   };
 }

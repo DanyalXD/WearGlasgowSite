@@ -90,3 +90,40 @@ test("export includes prior-year invoice payments once and stops on inconsistent
   assert.equal(data["Self Assessment"].at(-1)[1],123);
   assert.throws(()=>buildReports(book,[],2026));
 });
+
+test("supplier matches require an eligible open balance and a single suggestion",async()=>{
+  const {payable,matchBill}=await import("../admin/bills.js");
+  const bill={supplier:"Calico",reference:"CL-001",issued:"2025-06-01",total:8000,paid:2500,credited:500};
+  const other={...bill,supplier:"Darn",reference:"DA-003"};
+  const rows=[bill,other,{...bill,paid:7500},{...bill,cancelledAt:1},{...bill,issued:"2025-08-02"}];
+  const bank={description:"Card",date:"2025-08-01",signed:-5000};
+  assert.deepEqual(payable(rows,bank),[bill,other]);
+  assert.equal(matchBill(rows,bank),undefined);
+  assert.equal(matchBill(rows,{...bank,description:"Calico CL-001",signed:-2000}),bill);
+  assert.equal(matchBill(rows,{...bank,description:"Darn",signed:-5001}),undefined);
+  assert.equal(matchBill(rows,{...bank,description:"Darn",signed:5000}),undefined);
+});
+
+test("supplier exports include carryovers and dated credits, counting only actual payments",async()=>{
+  const {buildReports}=await reports;
+  const {archive}=await files;
+  const {unzipSync}=await import("../admin/vendor/fflate-0.8.4.mjs");
+  const file={ext:"pdf"};
+  const bill={supplier:"../Fabric",reference:"A/35",id:"b",issued:"2025-11-15",due:"2026-03-01",
+    category:"Fabric & materials",total:9000,paid:6000,credits:[
+      {date:"2026-04-07",amount:1200,reference:"CN1",id:"c",file},
+      {date:"2027-04-06",amount:1800,reference:"CN2",id:"d",file}],file};
+  const row={billId:"b",date:"2026-06-01",amount:4500,kind:"expense",category:bill.category,
+    description:"Fabric",id:"p",debit:bill.category,credit:"Cash & bank"};
+  const book={bills:[bill],entries:[row,{...row,id:"p2",amount:1500,date:"2027-04-07"}],today:"2027-04-10"};
+  const docs=[];
+  const tables=buildReports(book,[],2026,docs);
+  assert.deepEqual(tables["Supplier bills"][1].slice(5,11),[9000,4500,1200,3300,"Part paid","p"]);
+  assert.equal(tables["Supplier credits"].length,2);
+  assert.equal(tables["Self Assessment"].at(-1)[1],-4500);
+  assert.equal(docs.length,2);
+  assert.ok(docs.every(d=>!d.path.includes("..")));
+  const bytes=new Uint8Array([1,2,3,255]);
+  assert.deepEqual(unzipSync(archive(tables,{[docs[0].path]:bytes}))[docs[0].path],bytes);
+  assert.throws(()=>buildReports({...book,entries:[row]},[],2026));
+});

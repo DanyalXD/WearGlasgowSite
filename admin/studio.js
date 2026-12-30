@@ -49,7 +49,7 @@ async function request(action, data = {}, endpoint = "studioAdmin") {
   const active = session;
   const token = await auth.currentUser.getIdToken();
   const res = await fetch(new URL(endpoint, window.WEAR_CONTACT.endpoint), {
-    method: "POST", credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(60000),
+    method: "POST", credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(endpoint === "studioBills" ? 110000 : 60000),
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
     body: JSON.stringify({ ...data, action })
   });
@@ -288,7 +288,7 @@ function sectionData(name) {
     if (key === "home") return overview.load();
     if (key === "enquiries") return inbox();
     if (key === "finance") {
-      const [module, data] = await Promise.all([import("./books.js?v=1"), request("books", {}, "studioInvoices")]);
+      const [module, data] = await Promise.all([import("./books.js?v=2"), request("books", {}, "studioInvoices")]);
       if (active !== session || route !== "finance") return;
       books ??= module.setupBooks({
         request, run, say,

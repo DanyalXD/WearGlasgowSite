@@ -162,3 +162,34 @@ editor remains available. A draft or an unpaid invoice does not create income.
 
 The browser export loads a local copy of fflate 0.8.4 from the version in
 functions/package-lock.json, with the MIT licence in admin/vendor.
+
+### Supplier bills
+
+Use Finance → Supplier bills → Add bill. Choose a PDF, PNG or JPEG up to
+6 MiB, or enter the details manually. Selecting a document sends it to the
+authenticated studioBills function. Text extraction covers the first five
+PDF pages. For a PDF with little readable text, English OCR runs on the first
+page only. Image files use the same OCR engine. Check the supplier, reference,
+dates and gross GBP amount before saving. The app reuses contacts and expense
+categories from previous bills. Email forwarding is off.
+
+- Bills and credits are stored under websiteStudioPrivate/cashbook/bills.
+  The separate private Google Cloud Storage bucket
+  wearglasgow-private-bills-698396098493 stores original files on save only.
+  Keep uniform bucket access and public access prevention enabled. The runtime
+  identity needs object read, create and delete access. Downloads require
+  studio admin authentication. Back up both Firestore and original files.
+- Deploy studioBills and studioInvoices together from the website-contact
+  codebase. Dependencies include local English language data and native PDF
+  and image libraries. Install from the lockfile with optional dependencies.
+- Outstanding and overdue figures cover all dates. Select a bill to record
+  full or partial payments, apply credit notes up to the remaining balance,
+  or download the original. To correct a bill, void its payments and credits,
+  cancel it and re-enter the correct details. Keep cancelled originals separately
+  before reusing the same reference. Use Supplier refund for cash actually returned.
+- Only payments enter cash-basis expenses. For CSV payments, untick Incoming
+  payments only, choose the correct supplier bill and confirm the match.
+  Skip payments already entered manually. Credit notes reduce what is owed.
+- Full tax-year ZIPs can include original supplier files. If a large export
+  exceeds available device memory, export without originals and download
+  documents from the bill records separately. Keep downloaded files secure.
