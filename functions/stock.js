@@ -86,4 +86,4 @@ async function stockAction(db, body, uid) {
     return { items:updated };
   });
 }
-module.exports = { stockAction };
+module.exports = { stockAction, validId, quantity };

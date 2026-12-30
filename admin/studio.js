@@ -1,4 +1,4 @@
-import { setupJobs } from "./jobs.js?v=1";
+import { setupJobs } from "./jobs.js?v=2";
 import { setupOverview } from "./overview.js?v=1";
 import { confirmAction, dismissConfirmation } from "./confirmation.js?v=1";
 
@@ -229,6 +229,11 @@ function row(item) {
     open.onclick = () => jobs.open(id);
     actions.append(open);
   }
+  if (item.materials?.length && ["declined","cancelled"].includes(decision)) {
+    const returns = node("button","Return materials","plain");
+    returns.onclick = () => jobs.materials(item);
+    actions.append(returns);
+  }
   entry.append(actions);
   return entry;
 }
@@ -284,6 +289,7 @@ const jobs = setupJobs({
   request, run, say, node,
   changed(item) {
     overview.invalidate();
+    if (item.invoiceNumber) invoices?.invalidate(item.invoiceNumber);
     inboxAt = diaryAt = 0;
     if (route === "enquiries") {
       items = [item, ...items.filter(i => i.id !== item.id)];
@@ -324,7 +330,7 @@ function sectionData(name) {
     if (key === "home") return overview.load();
     if (key === "enquiries") return inbox();
     if (key === "stock") {
-      const [module, page] = await Promise.all([import("./stock.js?v=1"), request("list", {}, "studioStock")]);
+      const [module, page] = await Promise.all([import("./stock.js?v=2"), request("list", {}, "studioStock")]);
       if (active !== session) return;
       stock ??= module.setupStock({ request, run, say, node });
       await stock.populate(page);
@@ -343,7 +349,7 @@ function sectionData(name) {
     }
     if (key === "invoices") {
       const [module, data] = await Promise.all([
-        import("./invoices.js?v=9"), request("list", {}, "studioInvoices")
+        import("./invoices.js?v=10"), request("list", {}, "studioInvoices")
       ]);
       if (active !== session) return;
       invoices ??= module.setupInvoices({ request, run, say, overview });

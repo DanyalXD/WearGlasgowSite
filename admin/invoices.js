@@ -42,7 +42,7 @@ export function setupInvoices({ request, run, say, overview }) {
   const form = $("invoice-form"), mail = $("email-form"), items = $("invoice-items");
   const field = key => form.elements.namedItem(key);
   const { subject, text } = mail.elements;
-  let rows = [], current, dirty = false, mailDirty = false, templateMode = false;
+  let rows = [], current, beforeSequence, dirty = false, mailDirty = false, templateMode = false;
   let target = text, attachment = null, loadedAt = 0, shareOnly = false;
   const services = new Map();
   const options = $("invoice-options");
@@ -68,6 +68,7 @@ export function setupInvoices({ request, run, say, overview }) {
     dirty = mailDirty = false;
     current = attachment = null;
     rows = [];
+    beforeSequence = undefined;
     services.clear();
     form.reset();
     mail.reset();
@@ -84,6 +85,7 @@ export function setupInvoices({ request, run, say, overview }) {
     $("past-client").length = 1;
     $("services").replaceChildren();
     for (const row of rows) {
+      if (row.needsReview) continue;
       const key = row.email.toLowerCase() + "\n" + row.client;
       if (!clients.has(key)) {
         clients.add(key);
@@ -124,7 +126,7 @@ export function setupInvoices({ request, run, say, overview }) {
       const button = el("button", "", "inv-record");
       const who = el("span", "");
       who.append(el("strong", row.client), el("small", row.email));
-      const status = el("span", statuses[state], "tag " + state + (row.status === "sent" ? " active" : ""));
+      const status = el("span", row.needsReview ? "Review" : statuses[state], "tag " + state + (row.status === "sent" ? " active" : ""));
       const due = invoiceDate.format(new Date(row.due));
       const number = el("span", row.number);
       number.append(el("small", invoiceDate.format(new Date(row.issued))));
@@ -160,7 +162,8 @@ export function setupInvoices({ request, run, say, overview }) {
     $("options-client").textContent = [row.client, money(row.total), statuses[paymentStatus(row)]].join(" · ");
     $("options-pay").hidden = row.status !== "sent";
     $("options-pay").querySelector("span").textContent = row.paid === row.total ? "View payments" : "Record payment";
-    $("options-sent").hidden = row.status !== "draft";
+    $("options-sent").hidden = row.status !== "draft" || !!row.needsReview;
+    options.querySelector('[value="pdf"]').hidden = !!row.needsReview;
     options.onsubmit = event => {
       event.preventDefault();
       options.close();
@@ -175,12 +178,17 @@ export function setupInvoices({ request, run, say, overview }) {
     options.showModal();
   }
   async function load(append = false) {
-    const result = await api("list", append ? { before: rows.at(-1).sequence } : {});
+    const result = await api("list", append ? { before: beforeSequence } : {});
     populate(result, append);
   }
   function populate(result, append = false) {
     if (!append) loadedAt = Date.now();
-    rows = append ? rows.concat(result.rows) : result.rows;
+    // A job can open an older invoice outside the pages loaded so far.
+    beforeSequence = result.rows.at(-1)?.sequence;
+    if (append) {
+      const pageIds = new Set(result.rows.map(row => row.id));
+      rows = rows.filter(row => !pageIds.has(row.id)).concat(result.rows).sort((a,b) => b.sequence - a.sequence);
+    } else rows = result.rows;
     $("invoice-more").hidden = !result.more;
     history();
     renderList();
@@ -190,8 +198,9 @@ export function setupInvoices({ request, run, say, overview }) {
     dirty = mailDirty = false;
     attachment = null;
     say("");
-    renderList();
     view("invoice-list");
+    if (!loadedAt) return run(() => load());
+    renderList();
   }
   function clearFilters() {
     for (const control of document.querySelectorAll(".history-filters input, .history-filters select")) control.value = "";
@@ -313,7 +322,8 @@ export function setupInvoices({ request, run, say, overview }) {
     $("client-picker").hidden = locked || !rows.length;
     $("past-client").value = "";
     $("duplicate").hidden = !row.number;
-    $("mark-sent").hidden = locked || !row.number;
+    $("job-review").hidden = !row.needsReview;
+    $("mark-sent").hidden = locked || !row.number || !!row.needsReview;
     $("include-vat").checked = row.includeVat;
     attachment = null;
     for (const key of fields) field(key).value = key === "vatRate" ? (row.includeVat ? row.vatRate / 100 : 20) : row[key];
@@ -324,7 +334,7 @@ export function setupInvoices({ request, run, say, overview }) {
     view("invoice-edit");
   }
   async function save() {
-    if (current.version && !dirty) return;
+    if (current.version && !dirty && !current.needsReview) return;
     const invoice = Object.fromEntries(fields.map(key => [key, field(key).value]));
     invoice.includeVat = $("include-vat").checked;
     invoice.items = Array.from(items.children, line =>
@@ -477,15 +487,25 @@ export function setupInvoices({ request, run, say, overview }) {
   }
   const composing = id => !$("invoice-email").hidden && !templateMode && current?.id === id;
   function fromJob(job, link) {
-    if (link.invoice) return edit(link.invoice);
+    if (link.invoice) {
+      rows = [link.invoice, ...rows.filter(r=>r.id!==link.invoice.id)].sort((a,b)=>b.sequence-a.sequence);
+      history();
+      return edit(link.invoice);
+    }
     newInvoice();
     edit({
       ...current, id: link.invoiceId, client: job.name, email: job.email,
-      items: [{ description: job.title || "Studio work", quantity: 100, price: job.total - job.deposit }],
-      notes: job.deposit ? "Price " + money(job.total) + " less deposit received " + money(job.deposit) + "." : ""
+      items: link.draft.items, notes: link.draft.notes
     });
     dirty = true;
     say("Review the balance and client details before saving.");
   }
-  return { reset, fromJob, canLeave, populate, ready, paymentUpdated, composing };
+  function invalidate(number) {
+    loadedAt = 0;
+    if (current?.needsReview && current.number === number && !dirty && !mailDirty && !$("invoice-edit").hidden) {
+      $("invoice-edit").hidden = true;
+      $("invoice-list").hidden = false;
+    }
+  }
+  return { reset, invalidate, fromJob, canLeave, populate, ready, paymentUpdated, composing };
 }

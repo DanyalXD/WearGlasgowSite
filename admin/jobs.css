@@ -85,3 +85,30 @@ body:has(.job-dialog[open]) { overflow: hidden; }
 @media(max-width:375px) {
   .job-dialog .pair { grid-template-columns: 1fr; gap: 0; }
 }
+.job-stock { display:block; text-align:left; width:100%; color:var(--accent); font-weight:600; font-size:13px; padding:9px 15px; border-top:1px solid #eeefe9; }
+.job-stock:hover { background:#eff4ed; }
+.job-auto { font-size:13px; color:#405045; margin:0 6px 12px; }
+.job-lane[data-stage=invoice] h3::before { background:#387e85; }
+#job-materials { overflow-wrap:anywhere; }
+#materials-content { margin-top:12px; }
+#materials-content .note { margin-top:4px; line-height:1.4; }
+#materials-status:not(:empty) { color:var(--accent); margin-top:10px; font-weight:600; }
+.material-totals { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }
+.material-impact,.material-totals { margin:14px 0; background:#edf2eb; border-radius:12px; padding:14px; font-size:13px; color:var(--accent); }
+.material-totals strong { display:block; font-size:17px; margin-top:4px; }
+.material-line { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 0; border-bottom:1px solid var(--line); width:100%; text-align:left; }
+.material-line small { display:block; color:var(--muted); }
+.material-line .tools,.material-line > span:last-child { flex:none; font-weight:600; color:var(--accent); }
+.material-line button { min-height:38px; }
+.material-form .plain { display:block; margin:14px auto 0; }
+.material-search { margin:18px 0 8px; }
+.material-search h3 { font-size:24px; }
+#materials-content .material-search .button { width:auto; min-height:38px; padding:0 14px; }
+.material-results { max-height:32dvh; overflow:auto; }
+#job-review { padding:14px; background:#f7ebd7; margin:0 0 14px; border-radius:10px; }
+@media(min-width:780px) { .is-list .job-stock { width:125px; flex:none; text-align:center; border:0; } }
+@media(max-width:420px) {
+  .material-totals { font-size:12px; padding:10px; }
+  .material-totals strong { font-size:15px; }
+  .material-line .tools { gap:8px; font-size:13px; }
+}

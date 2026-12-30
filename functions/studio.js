@@ -113,7 +113,7 @@ async function studioAction(db, body, uid) {
         }
         const update={decision,decidedBy:uid,decidedAt:Date.now(),jobVersion:(row.jobVersion||0)+1};
         if (decision==="completed") update.jobStage="completed";
-        if (decision==="approved" && !["progress","ready"].includes(row.jobStage)) update.jobStage="booked";
+        if (decision==="approved" && !["progress","ready","invoice"].includes(row.jobStage)) update.jobStage="booked";
         tx.update(enquiry,update);
         break;
       }

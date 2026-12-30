@@ -34,7 +34,15 @@ The local QR libraries are qrcode-generator 2.0.4 (MIT) and jsQR 1.4.0 (Apache 2
 - Choose **Menu → Jobs** or **Enquiries → New enquiry**. Enter a client name or username and description. Set the source for phone calls, walk-ins, WhatsApp, Instagram, email, referrals or other channels. The default is Phone. No contact details are required. Website enquiries and manual jobs use the same private websiteEnquiries documents. No migration is needed.
 - Choose a stage on the card or drag it on desktop. Refresh for changes made by another admin. Use **Actions → Reserve date** to block a day. Moving a card to Booked alone leaves availability unchanged. Cancel a reservation through Enquiries. Completion retains existing reservations. Declined and cancelled records stay in Enquiries.
 - A job can include a checklist, fitting date, deadline, price, deposit, notes and up to ten photos. The studioJobs runtime needs object access under jobs/ in the existing private bills bucket. The admin API returns photos on request. Quote PDFs use the saved client name, title and price. Ready opens a draft when you choose the contact action.
-- Completed jobs can open an invoice for the outstanding balance. Review the client email, price and deposit before saving. A saved invoice reopens by ID. Record deposits separately in Finance. Job edits never change saved invoices or mark payments as received.
+- Under **Materials**, search stock or scan a label. **Add & deduct stock** takes the quantity from the available balance immediately. Enter a selling price per unit to charge extra or leave it blank for items included in the quote. Purchase costs stay private. Changing prices and moving cards leave stock unchanged.
+- Choose **Return** on the job for unused quantities. Use Enquiries to find cancelled or declined jobs. Cancellation leaves stock unchanged because materials may already be cut or used. Restore archived items in Stock before returning them. Each deduction or return updates the job, stock and movement history together.
+- Move a job to **To invoice** to create one numbered draft for the base price less deposit plus priced materials. Re-entering the stage reuses the linked invoice. Job changes update the generated draft until the first review and save. Check client details, price and deposit before saving. Once saved, edit the invoice separately. Completed jobs can still open an invoice directly. Nothing sends automatically. Record deposits separately in Finance.
+
+For an existing studio with Stock enabled, deploy the job and invoice changes before publishing the admin files.
+
+```sh
+firebase deploy --project wearglasgow --only functions:website-contact:studioJobs,functions:website-contact:studioInvoices,functions:website-contact:studioAdmin
+```
 
 ## Provision studio access with the Admin SDK
 

@@ -1,9 +1,10 @@
+import { setupMaterials } from "./job-materials.js?v=1";
 import { confirmAction } from "./confirmation.js?v=1";
 
 const $ = id => document.getElementById(id);
 const stages = {
   enquiry: "Enquiry", quoted: "Quoted", booked: "Booked",
-  progress: "In progress", ready: "Ready", completed: "Completed"
+  progress: "In progress", ready: "Ready", invoice: "To invoice", completed: "Completed"
 };
 const day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/London" });
 const short = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -19,6 +20,7 @@ export function setupJobs({ request, run, say, node, changed, invoice }) {
   const field = name => form.elements.namedItem(name);
   const api = (action, data) => request(action, data, "studioJobs");
   let rows = [], ticket = 0, selected, editing, dragged, dirty = false, list = false;
+  const materials = setupMaterials({request, node, api, apply, money});
   function button(label, click, style = "plain") {
     const b = node("button", label, style);
     b.type = "button";
@@ -40,10 +42,13 @@ export function setupJobs({ request, run, say, node, changed, invoice }) {
       const late = job.stage !== "completed" && job.deadline < day.format(Date.now());
       open.append(node("span", (late ? "Overdue · " : "Due ") + date(job.deadline), late ? "job-alert" : ""));
     }
-    if (job.total) open.append(node("span", money(job.total) +
-      (job.deposit ? " · " + money(job.total - job.deposit) + " left" : ""), "job-price"));
+    const total = job.total + (job.extra || 0);
+    if (total) open.append(node("span", money(total) +
+      (job.deposit ? " · " + money(total - job.deposit) + " left" : ""), "job-price"));
     if (job.stage === "booked" && job.decision !== "approved") open.append(node("span", "No diary reservation", "job-alert"));
+    if (job.invoiceNumber) open.append(node("span", "Invoice " + job.invoiceNumber));
     const details = [];
+    if (job.materials?.length) details.push(job.materials.length + (job.materials.length===1?" material":" materials"));
     if (job.tasks.length) details.push(job.tasks.filter(t => t.done).length + "/" + job.tasks.length + " tasks");
     if (job.photos.length) details.push(job.photos.length + (job.photos.length === 1 ? " photo" : " photos"));
     if (details.length) open.append(node("span", details.join(" · ")));
@@ -58,7 +63,8 @@ export function setupJobs({ request, run, say, node, changed, invoice }) {
       move(job, stage);
     };
     controls.append(select, button("Actions", () => options(job)));
-    el.append(open, controls);
+    const stock = button("Materials" + (job.extra ? " · +" + money(job.extra) : ""), () => materials.open(job), "job-stock");
+    el.append(open, stock, controls);
     el.draggable = !list;
     el.ondragstart = event => {
       dragged = job;
@@ -105,7 +111,9 @@ export function setupJobs({ request, run, say, node, changed, invoice }) {
       lane.dataset.stage = stage;
       const heading = node("h3", stage === "enquiry" ? "Enquiries" : label);
       heading.append(node("span", jobs.length));
-      lane.append(heading, ...jobs.map(card));
+      lane.append(heading);
+      if (stage === "invoice") lane.append(node("p","Creates a draft for review. Nothing is sent.","job-auto"));
+      lane.append(...jobs.map(card));
       if (!jobs.length) lane.append(stage === "enquiry"
         ? button("+ New enquiry", () => edit(), "job-empty") : node("p", "No jobs", "job-empty"));
       lane.ondragover = e => {
@@ -162,7 +170,7 @@ export function setupJobs({ request, run, say, node, changed, invoice }) {
     run(async () => {
       const saved = await api("move", { ...key(job), stage });
       apply(saved);
-      if (["quoted","booked","ready","completed"].includes(stage)) options(saved);
+      if (["quoted","booked","ready","invoice","completed"].includes(stage)) options(saved);
     }, "Moved to " + stages[stage] + ".");
   }
 
@@ -286,7 +294,7 @@ export function setupJobs({ request, run, say, node, changed, invoice }) {
     box.replaceChildren(node("strong", job.name), node("p", stages[job.stage] + " · " + job.source, "note"));
     const editJob = () => { close(actions); edit(job); };
     const option = (label, task) => box.append(button(label, () => work(actions, task), "button"));
-    if (job.stage === "quoted" && !(job.title && job.total))
+    if (job.stage === "quoted" && !(job.title && (job.total || job.extra)))
       box.append(node("p", "Add a title and price to download a quote.", "note"));
     if (job.stage === "ready") {
       const phone = job.phone.replace(/[^0-9+]/g, "");
@@ -298,8 +306,9 @@ export function setupJobs({ request, run, say, node, changed, invoice }) {
         box.append(link);
       } else box.append(node("p", job.handle || "Add an email or mobile number to draft a collection message.", "note"));
     }
-    if (job.stage === "completed") {
-      box.append(node("p", "Review the invoice before saving or sending. A saved invoice will reopen.", "note"));
+    if (job.invoiceNumber || ["invoice","completed"].includes(job.stage)) {
+      box.append(node("p", job.invoiceNumber ? "Linked invoice " + job.invoiceNumber + ". Review it before sending." :
+        "Review the invoice before saving or sending. A saved invoice will reopen.", "note"));
       option("Open invoice", async () => {
         const link = await api("invoice", key(job));
         await invoice(job, link);
@@ -321,7 +330,7 @@ export function setupJobs({ request, run, say, node, changed, invoice }) {
         say("Reserved " + date(saved.preferredDate) + " in the studio diary.");
       });
     }
-    if (job.title && job.total) option("Download quote", async () => {
+    if (job.title && (job.total || job.extra)) option("Download quote", async () => {
       const {data} = await api("quote", key(job));
       const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
       const a = document.createElement("a");
@@ -330,12 +339,14 @@ export function setupJobs({ request, run, say, node, changed, invoice }) {
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     });
+    box.append(button("Materials", () => { close(actions); materials.open(job); }, "button"));
     box.append(button("Edit job", editJob, "button"));
     actions.showModal();
   }
   function leave() {
     ticket++;
     dragged = null;
+    materials.close();
     close(editor);
     close(actions);
   }
@@ -349,7 +360,7 @@ export function setupJobs({ request, run, say, node, changed, invoice }) {
   window.addEventListener("beforeunload", e => {
     if (dirty) { e.preventDefault(); e.returnValue = ""; }
   });
-  return { load, leave, reset, open(id) {
+  return { load, leave, reset, materials:materials.open, open(id) {
     selected = id;
     search.value = filter.value = "";
     location.hash = "jobs";
