@@ -144,3 +144,58 @@ test("bill originals use private object names and a reviewed upload round-trips 
   const approval=await submit({action:"credit",id:bill.id,reference:"CN-5",version:1,amount:100,date:"2025-03-30",file});
   assert.equal((await submit({action:"original",id:bill.id,creditId:approval.credits[0].id})).data,file);
 });
+
+test("batch posts all verified bank matches together and leaves no partial writes on conflict",async()=>{
+  const {db,call,invoiceId,ref}=setup();
+  const bill=await billAction(db,baseBill,"alice",{});
+  const a="1".repeat(64),b="2".repeat(64);
+  const receipt={id:a,bankKey:a,kind:"invoice",invoiceId,version:2,date:"2025-04-05",amount:6500};
+  const cost={id:b,bankKey:b,kind:"expense",billId:bill.id,version:1,date:"2025-04-05",amount:12000};
+  const batch=entries=>call({action:"approveBank",entries});
+  await assert.rejects(batch([receipt,{...cost,version:99}]),{status:409});
+  await assert.rejects(batch([receipt,receipt]),{status:400});
+  await assert.rejects(batch([cost,{...cost,id:a,bankKey:a}]),{status:400});
+  await assert.rejects(batch([{...purchase,id:b,bankKey:b}]),{status:400});
+  assert.equal(ref.get().data().paid,undefined);
+  assert.equal((await call({action:"books"})).entries.length,0);
+  assert.equal((await batch([receipt,cost])).count,2);
+  const result=await call({action:"books"});
+  assert.equal(result.entries.length,2);
+  assert.equal(result.bills[0].paid,12000);
+  assert.equal(result.open.length,0);
+  await assert.rejects(batch([cost,receipt]),{status:409});
+});
+
+test("linking a manual payment verifies direction, date and unique bank key and posts no second payment",async()=>{
+  const {call,invoiceId}=setup();
+  const id=randomUUID();
+  await call({...purchase,id});
+  const link={action:"linkBank",entryId:id,bankKey:"c".repeat(64),date:purchase.date,signed:-500};
+  await assert.rejects(call({...link,signed:500}),{status:409});
+  await assert.rejects(call({...link,date:"2025-04-04"}),{status:409});
+  await call(link);
+  await assert.rejects(call({...link,bankKey:"a".repeat(64)}),{status:409});
+  await call({action:"recordPayment",id:invoiceId,version:2,amount:500,date:purchase.date,method:"Bank transfer"});
+  const existing={...link,entryId:invoiceId+"/3",signed:500};
+  await assert.rejects(call(existing),{status:409});
+  await call({...existing,bankKey:"b".repeat(64)});
+  const books=await call({action:"books"});
+  assert.equal(books.entries.length,2);
+  assert.equal(books.imported.length,2);
+  assert.ok(books.entries.every(r=>r.bankKey));
+  assert.equal(books.open[0].balance,6000);
+});
+
+test("non-deductible postings accept one authenticated receipt and expose no storage path",async()=>{
+  const {call,db}=setup();
+  const id=randomUUID();
+  await call({...purchase,id,kind:"disallowed",category:"Non-deductible costs"});
+  let data;
+  const bucket={file:()=>({save:async b=>{data=b;},download:async()=>[data]})};
+  const file=Buffer.from("%PDF-1.4 receipt test data").toString("base64");
+  const add=()=>billAction(db,{id,action:"addReceipt",file},"alice",bucket);
+  assert.deepEqual(await add(),{ext:"pdf"});
+  await assert.rejects(add(),{status:409});
+  assert.equal((await billAction(db,{action:"getReceipt",id},"alice",bucket)).data,file);
+  assert.equal((await call({action:"books"})).entries[0].receipt,"pdf");
+});
