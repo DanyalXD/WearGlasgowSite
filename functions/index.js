@@ -126,3 +126,6 @@ exports.studioBills = onRequest({
   ...studioOptions, memory: "1GiB", timeoutSeconds: 90, concurrency: 1
 }, adminHandler(db, getAuth(), origins, (database, body, uid) =>
   require("./bills").billAction(database, body, uid), 8500000));
+
+exports.studioStock = onRequest(studioOptions, adminHandler(db, getAuth(), origins,
+  (database, body, uid) => require("./stock").stockAction(database, body, uid), 40000));

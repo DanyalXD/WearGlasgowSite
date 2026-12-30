@@ -22,6 +22,7 @@ function clearDashboard() {
   mobileNav.close();
   overview.reset();
   jobs.reset();
+  stock?.reset();
   jobInvoice = null;
   quickInvoice = false;
   invoices?.reset();
@@ -249,7 +250,7 @@ async function inbox(append = false) {
   displayInbox();
 }
 $("more").onclick = () => run(() => inbox(true));
-const sections = { home: "overview", diary: "diary", jobs: "jobs", enquiries: "enquiries", invoices: "billing", finance: "books", settings: "preferences" };
+const sections = { home: "overview", diary: "diary", jobs: "jobs", stock: "stock", enquiries: "enquiries", invoices: "billing", finance: "books", settings: "preferences" };
 const menu = document.querySelector(".workspace");
 const links = [...menu.querySelectorAll("a")];
 const mobileNav = $("mobile-nav");
@@ -272,7 +273,7 @@ $("studio-menu").onclick = () => {
 $("close-nav").onclick = () => mobileNav.close();
 mobileNav.onclick = e => { if (e.target === mobileNav) mobileNav.close(); };
 const pending = new Map();
-let route = "", navigation = 0, invoices, books, diaryAt = 0, inboxAt = 0;
+let route = "", navigation = 0, stock, invoices, books, diaryAt = 0, inboxAt = 0;
 const overview = setupOverview({
   request, run,
   composing: id => invoices?.composing(id),
@@ -304,6 +305,7 @@ const fresh = at => at > 0 && Date.now() - at < 45000;
 
 function sectionName() {
   const name = location.hash.slice(1);
+  if (name.startsWith("stock/")) return "stock";
   return Object.hasOwn(sections, name) ? name : "home";
 }
 
@@ -321,6 +323,13 @@ function sectionData(name) {
   async function read() {
     if (key === "home") return overview.load();
     if (key === "enquiries") return inbox();
+    if (key === "stock") {
+      const [module, page] = await Promise.all([import("./stock.js?v=1"), request("list", {}, "studioStock")]);
+      if (active !== session) return;
+      stock ??= module.setupStock({ request, run, say, node });
+      await stock.populate(page);
+      return;
+    }
     if (key === "finance") {
       const [module, data] = await Promise.all([import("./books.js?v=4"), request("books", {}, "studioInvoices")]);
       if (active !== session || route !== "finance") return;
@@ -364,10 +373,11 @@ async function navigate() {
   }
   const ticket = ++navigation;
   jobs.leave();
+  stock?.leave();
   route = sectionName();
   if (route !== "invoices") jobInvoice = null;
   if (route !== "finance") books?.reset();
-  $("studio-menu").classList.toggle("current", ["jobs","enquiries","settings"].includes(route));
+  $("studio-menu").classList.toggle("current", ["jobs","enquiries","stock","settings"].includes(route));
   const createInvoice = quickInvoice && route === "invoices";
   quickInvoice = false;
   if (route === "home") $("quick-invoice").textContent = $("invoice-list").hidden ? "Resume invoice" : "+ New invoice";
@@ -389,6 +399,11 @@ async function navigate() {
     if (ticket !== navigation) return;
     $("page-wait").hidden = true;
     $("dashboard").hidden = false;
+    if (route === "stock" && location.hash.startsWith("#stock/")) {
+      const code = location.hash.slice(7);
+      history.replaceState(null,"","#stock");
+      stock.open(code);
+    }
     if (jobInvoice && route === "invoices") {
       invoices.fromJob(jobInvoice.job, jobInvoice.link);
       jobInvoice = null;
