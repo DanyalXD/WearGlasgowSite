@@ -476,5 +476,16 @@ export function setupInvoices({ request, run, say, overview }) {
     return $("invoice-list").hidden || (loadedAt > 0 && Date.now() - loadedAt < 45000);
   }
   const composing = id => !$("invoice-email").hidden && !templateMode && current?.id === id;
-  return { reset, canLeave, populate, ready, paymentUpdated, composing };
+  function fromJob(job, link) {
+    if (link.invoice) return edit(link.invoice);
+    newInvoice();
+    edit({
+      ...current, id: link.invoiceId, client: job.name, email: job.email,
+      items: [{ description: job.title || "Studio work", quantity: 100, price: job.total - job.deposit }],
+      notes: job.deposit ? "Price " + money(job.total) + " less deposit received " + money(job.deposit) + "." : ""
+    });
+    dirty = true;
+    say("Review the balance and client details before saving.");
+  }
+  return { reset, fromJob, canLeave, populate, ready, paymentUpdated, composing };
 }

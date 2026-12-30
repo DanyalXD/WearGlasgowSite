@@ -12,10 +12,18 @@ The site uses the existing `wearglasgow` Firebase project, the `website-contact`
 ```sh
 npm ci --prefix functions
 node --test functions/*.test.js scripts/*.test.cjs
-firebase deploy --project wearglasgow --only functions:website-contact:studioAdmin,functions:website-contact:studioAvailability,functions:website-contact:submitEnquiry,functions:website-contact:emailEnquiry
+firebase deploy --project wearglasgow --only functions:website-contact:studioAdmin,functions:website-contact:studioJobs,functions:website-contact:studioAvailability,functions:website-contact:submitEnquiry,functions:website-contact:emailEnquiry
 ```
 
 5. Publish the static site through its existing GitHub Pages workflow. Sign in at `https://wearglasgow.co.uk/admin/`. Save working days, hours and notice. Use **Preview** under **Availability** to test the customer calendar without sending an enquiry or publishing. **Customer calendar** saves immediately when switched on or off. Leave it off during private tests. A hidden calendar returns no public dates and rejects new dated requests, while general enquiries remain available. Verify in a signed-out browser that only date statuses appear. Test sign-in for each approved user and confirm a third account receives no diary or inbox data. Test one enquiry with a date and one without. Both use the same CONTACT_MAILBOX secret and Gmail sender. Dated enquiries have a calendar request subject with the date and use the existing notification trigger. No Google Calendar connection is needed for these emails. The contact form still works when the calendar is unpublished.
+
+## Jobs and manual enquiries
+
+- Deploy the updated emailEnquiry trigger, studioJobs and studioAdmin before publishing the admin frontend. All use the existing website-contact codebase. Manual entries have deliveryStatus `internal` and the trigger skips them.
+- Choose **Menu → Jobs** or **Enquiries → New enquiry**. Enter a client name or username and description. Set the source for phone calls, walk-ins, WhatsApp, Instagram, email, referrals or other channels. The default is Phone. No contact details are required. Website enquiries and manual jobs use the same private websiteEnquiries documents. No migration is needed.
+- Choose a stage on the card or drag it on desktop. Refresh for changes made by another admin. Use **Actions → Reserve date** to block a day. Moving a card to Booked alone leaves availability unchanged. Cancel a reservation through Enquiries. Completion retains existing reservations. Declined and cancelled records stay in Enquiries.
+- A job can include a checklist, fitting date, deadline, price, deposit, notes and up to ten photos. The studioJobs runtime needs object access under jobs/ in the existing private bills bucket. The admin API returns photos on request. Quote PDFs use the saved client name, title and price. Ready opens a draft when you choose the contact action.
+- Completed jobs can open an invoice for the outstanding balance. Review the client email, price and deposit before saving. A saved invoice reopens by ID. Record deposits separately in Finance. Job edits never change saved invoices or mark payments as received.
 
 ## Provision studio access with the Admin SDK
 

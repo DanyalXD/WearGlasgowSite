@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="books.css?v=3">
   <link rel="modulepreload" href="overview.js?v=1">
   <link rel="stylesheet" href="confirmation.css?v=1">
+  <link rel="stylesheet" href="jobs.css?v=1">
 </head>
 <body>
   <header class="signed-out" id="login-bar"><a class="brand" href="../" aria-label="Wear Glasgow home"><img src="../images/mstile-310x150.png" width="558" height="270" alt="Wear Glasgow"></a><span class="eyebrow">Studio admin</span></header>
@@ -36,6 +37,7 @@
     <nav class="workspace" aria-label="Studio sections">
         <a id="home-tab" href="#home"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-8h-4v8H4a1 1 0 0 1-1-1z"/></svg>Home</a>
         <a id="diary-tab" href="#diary"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg>Diary</a>
+        <a id="jobs-tab" href="#jobs"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 9v6m4-6v3m4-3v8"/></svg>Jobs</a>
         <a id="enquiries-tab" href="#enquiries"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 14 6 4h12l3 10v6H3zM3 14h5l2 3h4l2-3h5"/></svg>Enquiries</a>
         <a id="invoice-tab" href="#invoices"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h6m-6 4h2"/></svg>Invoices</a>
         <a id="finance-tab" href="#finance"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M15 8c0-3-5-3-5 0v5l-1 3h6m-7-5h5"/></svg>Finance</a>
@@ -338,20 +340,90 @@
           </div>
         </div>
       </div>
+      <section id="jobs" hidden>
+        <div class="row title">
+          <h1>Jobs</h1>
+          <div class="tools">
+            <button class="icon-button" id="jobs-refresh" aria-label="Refresh jobs"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button>
+            <button class="button primary" data-new-enquiry>+ New enquiry</button>
+          </div>
+        </div>
+        <div class="job-tools">
+          <input type="search" id="job-search" aria-label="Search jobs" placeholder="Search jobs, clients or sources">
+          <select id="job-filter" aria-label="Filter jobs"><option value="">All stages</option></select>
+          <div class="job-view"><button id="job-board" aria-pressed="true">Board</button><button id="job-list" aria-pressed="false">List</button></div>
+        </div>
+        <div class="job-summary">
+          <p id="job-stats" role="status"></p>
+          <div id="job-scroll">
+            <button aria-label="Previous stage" id="job-prev"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
+            <button aria-label="Next stage" id="job-next"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
+          </div>
+        </div>
+        <div id="job-lanes" tabindex="0" aria-label="Jobs by stage" role="region"></div>
+      </section>
+      <dialog id="job-editor" class="job-dialog" aria-labelledby="job-heading">
+        <form id="job-form" autocomplete="off">
+          <div class="row"><h2 id="job-heading">New enquiry</h2><button type="button" class="plain" id="job-cancel">Close</button></div>
+          <p class="note" id="job-hint"></p>
+          <label>Client name or username *<input name="name" required maxlength="100" autofocus></label>
+          <div class="pair">
+            <label>Source<select name="source">
+              <option>Phone</option><option>Walk-in</option><option>WhatsApp</option><option>Instagram</option>
+              <option>Email</option><option>Referral</option><option>Other</option><option disabled>Website</option>
+            </select></label>
+            <label>Phone<input name="phone" type="tel" maxlength="40"></label>
+          </div>
+          <label>Enquiry *<textarea name="message" required rows="3" placeholder="What do they need?" maxlength="5000"></textarea></label>
+          <label>Email<input name="email" type="email" maxlength="254"></label>
+          <label>Social handle<input name="handle" placeholder="@username" maxlength="100"></label>
+          <details id="job-extra">
+            <summary>Job details, dates &amp; photos</summary>
+            <label>Job title for quote and invoice<input name="title" maxlength="160"></label>
+            <label class="job-check"><input type="checkbox" name="priority"> High priority</label>
+            <label>Requested date<input type="date" name="preferredDate"></label>
+            <p class="note" id="job-date-note"></p>
+            <div class="pair">
+              <label>Fitting<input type="date" name="fitting"></label>
+              <label>Deadline<input type="date" name="deadline"></label>
+              <label>Quote (£)<input name="total" type="number" step=".01" min="0" max="999999.99" inputmode="decimal"></label>
+              <label>Deposit (£)<input name="deposit" type="number" step=".01" min="0" max="999999.99" inputmode="decimal"></label>
+            </div>
+            <p class="note">Record deposits separately in Finance. The invoice draft will show the balance due.</p>
+            <label>Private notes<textarea name="notes" rows="3" maxlength="3000"></textarea></label>
+            <div class="row job-tasks-heading"><strong>Checklist</strong><button class="plain" type="button" id="job-add-task">+ Add task</button></div>
+            <div id="job-tasks"></div>
+            <label>Attach a photo<input type="file" name="photo" accept="image/png,image/jpeg"></label>
+            <p class="note">One JPEG or PNG per save, up to 6 MB. Maximum 10 photos.</p>
+            <div id="job-photos"></div>
+          </details>
+          <div class="job-save">
+            <p role="status" class="job-error"></p>
+            <button type="submit" class="button primary" id="job-submit">Add enquiry</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="job-actions" class="job-dialog" aria-labelledby="job-actions-title">
+        <div class="row"><h2 id="job-actions-title">Job actions</h2><button class="plain" id="job-close">Close</button></div>
+        <div id="job-options"></div>
+        <p role="status" class="job-error"></p>
+      </dialog>
       <section id="enquiries" hidden>
         <div class="row title">
           <h1>Enquiries</h1>
+          <div class="tools"><button class="button primary" data-new-enquiry>+ New enquiry</button>
           <button class="icon-button" id="inbox-refresh" title="Refresh enquiries" aria-label="Refresh enquiries"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg></button>
+          </div>
         </div>
         <div class="card inbox-card">
           <div class="row inbox-tools">
-            <input type="search" id="inbox-search" aria-label="Search enquiries" placeholder="Search by name, email or message">
+            <input type="search" id="inbox-search" aria-label="Search enquiries" placeholder="Search clients, messages or sources">
             <select id="filter" aria-label="Filter enquiries">
               <option value="">All</option><option>Pending</option><option>Approved</option>
               <option>Declined</option><option>Completed</option><option>Cancelled</option>
             </select>
           </div>
-          <p class="note">Approving a request closes that day. Use Reply to email the client.</p>
+          <p class="note">Approving a request closes that day. Contact the client separately.</p>
           <div id="inbox"></div>
           <button class="plain" id="more" hidden>Load older enquiries</button>
         </div>
@@ -599,6 +671,6 @@
   <script src="../js/contact-config.js"></script>
   <script src="../js/studio-dates.js"></script>
   <script src="config.js"></script>
-  <script type="module" src="studio.js?v=12"></script>
+  <script type="module" src="studio.js?v=13"></script>
 </body>
 </html>

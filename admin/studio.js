@@ -1,3 +1,4 @@
+import { setupJobs } from "./jobs.js?v=1";
 import { setupOverview } from "./overview.js?v=1";
 import { confirmAction, dismissConfirmation } from "./confirmation.js?v=1";
 
@@ -20,6 +21,8 @@ function clearDashboard() {
   diaryAt = inboxAt = 0;
   mobileNav.close();
   overview.reset();
+  jobs.reset();
+  jobInvoice = null;
   quickInvoice = false;
   invoices?.reset();
   books?.reset();
@@ -184,8 +187,9 @@ function row(item) {
   const headline = node("span", "", "row");
   headline.append(node("strong",name), node("span",decision[0].toUpperCase()+decision.slice(1),"tag"));
   const receivedOn = receivedDate.format(received);
-  summary.append(headline, node("small", preferredDate ? "Requested · " + dateLabel(preferredDate) : "General enquiry · " + receivedOn));
-  entry.append(summary, node("p",message), node("p",[email,phone].filter(Boolean).join(" · ")));
+  summary.append(headline, node("small", (item.source || "Website") + " · " +
+    (preferredDate ? "Requested " + dateLabel(preferredDate) : receivedOn)));
+  entry.append(summary, node("p",message), node("p",[email,phone,item.handle].filter(Boolean).join(" · ")));
   if (preferredDate) entry.append(node("small", "Received " + receivedOn));
   const actions = node("div", "", "row actions");
   const reply = node("a","Reply ↗","plain");
@@ -203,15 +207,27 @@ function row(item) {
         cancel: next === "cancelled" ? "Keep booking" : "Cancel"
       })) return;
       run(async () => {
-        render(await request("decide", { id, previous: decision, decision: next }), !state);
+        render(await request("decide", { id, version: item.version, previous: decision, decision: next }), !state);
         overview.invalidate();
         item.decision = next;
+        item.version = (item.version || 0) + 1;
         displayInbox();
-      }, "Enquiry updated. Use Reply to contact the client.");
+      }, "Enquiry updated. Contact the client separately.");
     };
     actions.append(button);
   }
-  actions.append(reply);
+  if (email) actions.append(reply);
+  const dial = phone?.replace(/[^0-9+]/g, "");
+  if (dial) {
+    const call = node("a","Call ↗","plain");
+    call.href = "tel:" + dial;
+    actions.append(call);
+  }
+  if (!["declined", "cancelled"].includes(decision)) {
+    const open = node("button","Open job","plain");
+    open.onclick = () => jobs.open(id);
+    actions.append(open);
+  }
   entry.append(actions);
   return entry;
 }
@@ -219,7 +235,7 @@ function displayInbox() {
   const filter = $("filter").value.toLowerCase();
   const search = $("inbox-search").value.trim().toLowerCase();
   const visible = items.filter(i => (!filter || i.decision === filter) &&
-    (!search || [i.name, i.email, i.message].some(v => v.toLowerCase().includes(search))));
+    (!search || [i.name, i.email, i.phone, i.handle, i.source, i.message, i.title].some(v => v?.toLowerCase().includes(search))));
   $("inbox").replaceChildren(...visible.map(row));
   if (!visible.length) $("inbox").append(node("p",cursor ? "Load older enquiries to see more." : "No matching enquiries.", "note"));
   $("more").hidden = !cursor;
@@ -233,7 +249,7 @@ async function inbox(append = false) {
   displayInbox();
 }
 $("more").onclick = () => run(() => inbox(true));
-const sections = { home: "overview", diary: "diary", enquiries: "enquiries", invoices: "billing", finance: "books", settings: "preferences" };
+const sections = { home: "overview", diary: "diary", jobs: "jobs", enquiries: "enquiries", invoices: "billing", finance: "books", settings: "preferences" };
 const menu = document.querySelector(".workspace");
 const links = [...menu.querySelectorAll("a")];
 const mobileNav = $("mobile-nav");
@@ -262,7 +278,24 @@ const overview = setupOverview({
   composing: id => invoices?.composing(id),
   onPayment: updated => invoices?.paymentUpdated(updated)
 });
-let quickInvoice = false;
+let quickInvoice = false, jobInvoice = null;
+const jobs = setupJobs({
+  request, run, say, node,
+  changed(item) {
+    overview.invalidate();
+    inboxAt = diaryAt = 0;
+    if (route === "enquiries") {
+      items = [item, ...items.filter(i => i.id !== item.id)];
+      $("inbox-search").value = $("filter").value = "";
+      displayInbox();
+    }
+  },
+  async invoice(job, link) {
+    if (invoices && !await invoices.canLeave()) return;
+    jobInvoice = { job, link };
+    location.hash = "invoices";
+  }
+});
 $("quick-invoice").onclick = () => {
   quickInvoice = true;
   location.hash = "invoices";
@@ -278,6 +311,7 @@ function sectionName() {
 // switching between diary and settings, which both use the same schedule.
 function sectionData(name) {
   const key = name === "settings" ? "diary" : name;
+  if (key === "jobs") return jobs.load();
   if (pending.has(key)) return pending.get(key);
   if (key === "home" && overview.ready()) return;
   if (key === "diary" && fresh(diaryAt)) return;
@@ -300,7 +334,7 @@ function sectionData(name) {
     }
     if (key === "invoices") {
       const [module, data] = await Promise.all([
-        import("./invoices.js?v=8"), request("list", {}, "studioInvoices")
+        import("./invoices.js?v=9"), request("list", {}, "studioInvoices")
       ]);
       if (active !== session) return;
       invoices ??= module.setupInvoices({ request, run, say, overview });
@@ -329,9 +363,11 @@ async function navigate() {
     return;
   }
   const ticket = ++navigation;
+  jobs.leave();
   route = sectionName();
+  if (route !== "invoices") jobInvoice = null;
   if (route !== "finance") books?.reset();
-  $("studio-menu").classList.toggle("current", ["enquiries","settings"].includes(route));
+  $("studio-menu").classList.toggle("current", ["jobs","enquiries","settings"].includes(route));
   const createInvoice = quickInvoice && route === "invoices";
   quickInvoice = false;
   if (route === "home") $("quick-invoice").textContent = $("invoice-list").hidden ? "Resume invoice" : "+ New invoice";
@@ -353,6 +389,10 @@ async function navigate() {
     if (ticket !== navigation) return;
     $("page-wait").hidden = true;
     $("dashboard").hidden = false;
+    if (jobInvoice && route === "invoices") {
+      invoices.fromJob(jobInvoice.job, jobInvoice.link);
+      jobInvoice = null;
+    }
     if (createInvoice && !$("invoice-list").hidden) $("invoice-new").click();
     if (route === "settings" && googleClientId && !state.connected) enableGoogle();
   } catch (error) {
