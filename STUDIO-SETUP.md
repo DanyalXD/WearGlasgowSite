@@ -17,6 +17,17 @@ firebase deploy --project wearglasgow --only functions:website-contact:studioAdm
 
 5. Publish the static site through its existing GitHub Pages workflow. Sign in at `https://wearglasgow.co.uk/admin/`. Save working days, hours and notice. Use **Preview** under **Availability** to test the customer calendar without sending an enquiry or publishing. **Customer calendar** saves immediately when switched on or off. Leave it off during private tests. A hidden calendar returns no public dates and rejects new dated requests, while general enquiries remain available. Verify in a signed-out browser that only date statuses appear. Test sign-in for each approved user and confirm a third account receives no diary or inbox data. Test one enquiry with a date and one without. Both use the same CONTACT_MAILBOX secret and Gmail sender. Dated enquiries have a calendar request subject with the date and use the existing notification trigger. No Google Calendar connection is needed for these emails. The contact form still works when the calendar is unpublished.
 
+## Stock and QR labels
+
+Deploy with `firebase deploy --project wearglasgow --only functions:website-contact:studioStock` before publishing the admin pages. Stock uses the same verified studio sign-in as Jobs and an admin-only Firestore collection `websiteStock`. No browser database rules, room booking changes or additional secrets are needed. The first saved item creates the collection.
+
+- Open **Menu → Stock → Add item**. Use a separate item for each colour, size or storage location that needs its own count. Metres allow two decimal places. Other units are whole numbers. Quantities are stored in hundredths and costs in pence. An item’s unit and code are fixed.
+- Open an item and choose **QR label**, or filter the stock list and choose **QR labels** for a sheet. Each QR code links to the signed-in item view using only its permanent code. Print with the white border intact. Renaming the item keeps the same code. Scan a studio label with **Scan QR**, choose a photo, or enter the code. The phone camera can also open the link directly. Supplier product barcodes are outside this format.
+- **Start stocktake** counts the filtered list. Scan to jump to a row. Enter the physical quantity, including zero for empty stock. Blank rows stay unchanged. Review and confirm up to 200 counts together. Refresh and recheck if someone else updated one of those items. Unsaved counts are held only while the dialog is open.
+- Use **Receive** or **Use stock** for changes between counts. The 30 most recent changes appear in each item. Empty items can be archived and restored. **Reorder** shows items at or below their threshold. CSV export includes the filtered list. Stock values exclude unpriced items and do not create bookkeeping entries.
+
+The local QR libraries are qrcode-generator 2.0.4 (MIT) and jsQR 1.4.0 (Apache 2.0), bundled as minified ES modules via esbuild 0.25.12. Their licences are in `admin/vendor`. The scanner only processes images on the device and stops the camera when it closes or the page is hidden.
+
 ## Jobs and manual enquiries
 
 - Deploy the updated emailEnquiry trigger, studioJobs and studioAdmin before publishing the admin frontend. All use the existing website-contact codebase. Manual entries have deliveryStatus `internal` and the trigger skips them.

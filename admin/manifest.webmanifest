@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Wear Glasgow Studio",
   "short_name": "Wear Studio",
-  "description": "Manage the Wear Glasgow studio diary, enquiries and invoices.",
+  "description": "Manage the Wear Glasgow studio diary, jobs, stock, enquiries and invoices.",
   "lang": "en-GB",
   "start_url": "./",
   "scope": "./",
@@ -17,6 +17,7 @@
   "shortcuts": [
     { "name": "Diary", "url": "./#diary" },
     { "name": "Enquiries", "url": "./#enquiries" },
-    { "name": "Invoices", "url": "./#invoices" }
+    { "name": "Invoices", "url": "./#invoices" },
+    { "name": "Stock", "url": "./#stock" }
   ]
 }
