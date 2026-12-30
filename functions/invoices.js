@@ -49,6 +49,8 @@ async function emailDraft(row, message) {
   return { draft: draft.message.toString("base64") };
 }
 async function invoiceAction(db, body, uid) {
+  if (body.action === "approveBank") return require("./books").approveBank(db,body,uid);
+  if (body.action === "linkBank") return require("./books").linkBank(db,body,uid);
   if (body.action === "books") return require("./books").readBooks(db);
   if (body.action === "addBook" || body.action === "voidBook") return require("./books").writeBook(db, body, uid);
   if (body.action === "dashboard") return overview(db);

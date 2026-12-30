@@ -1,5 +1,5 @@
 // Extract text positions only. No rendering, form actions, document links or uploads.
-import { ukDate, pence } from "./book-data.js?v=2";
+import { ukDate, pence } from "./book-data.js?v=3";
 
 const clean = s => s.replace(/\s+/g," ").trim();
 const text = pieces => clean(pieces.map(p=>p.str).join(" "));
@@ -97,7 +97,7 @@ function dateFor(label,year,endMonth,page) {
   return date;
 }
 
-export function parsePages(pages,endMonth="") {
+export function parsePages(pages,endMonth="",summary={}) {
   const result=[];
   let date="",year="",balance=null,headerFound=false;
   const tables=pages.map(lines);
@@ -132,12 +132,16 @@ export function parsePages(pages,endMonth="") {
         row.date="";
       }
       const brought=/^(?:(?:opening|closing|start|end|previous|final|new) balance|balance (?:from|at|as|brought|carried|forward|b\/f|c\/f|on))/i.test(row.description);
-      const summary=/^(?:totals?|total money (?:in|out)|payments (?:in|out))$/i.test(row.description);
-      if (summary) { lastRow=null; continue; }
+      const subtotal=/^(?:totals?|total money (?:in|out)|payments (?:in|out))$/i.test(row.description);
+      if (subtotal) { lastRow=null; continue; }
       if (brought && (row.in || row.out)) throw check(page);
       if (brought || (!row.in && !row.out && row.balance!==null && !row.description)) {
         if (row.balance!==null && balance!==null && balance!==row.balance) throw check(page);
-        if (row.balance!==null) balance=row.balance;
+        if (row.balance!==null) {
+          if (!result.length) summary.opening=row.balance;
+          else summary.closing=row.balance;
+          balance=row.balance;
+        }
         lastRow=null;
         continue;
       }
@@ -171,6 +175,7 @@ export function parsePages(pages,endMonth="") {
         if (balance!==null && balance!==row.balance) throw check(page);
         balance=row.balance;
       }
+      summary.closing=row.balance;
       const item={date,description:row.description,signed,page};
       result.push(item);
       lastRow={item,y:line[0].y};
@@ -182,7 +187,7 @@ export function parsePages(pages,endMonth="") {
   return result;
 }
 
-export async function readPDF(data,endMonth,progress) {
+export async function readPDF(data,endMonth,progress,summary={}) {
   const pdf=await import("./vendor/pdf-5.4.296.mjs");
   pdf.GlobalWorkerOptions.workerSrc=new URL("./vendor/pdf.worker-5.4.296.mjs",import.meta.url).href;
   const job=pdf.getDocument({data,isEvalSupported:false,disableFontFace:true,useSystemFonts:false,
@@ -206,5 +211,5 @@ export async function readPDF(data,endMonth,progress) {
   } finally {
     await job.destroy();
   }
-  return parsePages(pages,endMonth);
+  return parsePages(pages,endMonth,summary);
 }

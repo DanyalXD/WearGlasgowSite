@@ -2,20 +2,21 @@
 export const taxYear = date => Number(date.slice(0,4)) - (date.slice(5) < "04-06" ? 1 : 0);
 
 export function totals(entries) {
-  let income = 0, expenses = 0;
+  let income = 0, expenses = 0, disallowed = 0;
   const categories = new Map();
   for (const entry of entries) {
     if (entry.voidedAt) continue;
     const { kind, amount, category } = entry;
     if (kind === "income" || kind === "invoice") income += amount;
     if (kind === "refund") income -= amount;
-    if (kind === "expense" || kind === "rebate") {
-      const value = kind === "expense" ? amount : -amount;
+    if (kind==="disallowed") disallowed+=amount;
+    if (kind === "expense" || kind === "rebate" || kind==="disallowed") {
+      const value = kind === "rebate" ? -amount : amount;
       expenses += value;
       categories.set(category, (categories.get(category) || 0) + value);
     }
   }
-  return { income, expenses, profit: income - expenses, categories };
+  return { income, expenses, disallowed, profit: income - expenses, categories };
 }
 
 function cells(text) {
@@ -61,11 +62,11 @@ export function pence(input) {
 function headers(row) {
   const names = row.map(field => field.toLowerCase().replace(/[^a-z]/g,"").replace(/gbp$/,""));
   const find = (...list) => names.findIndex(name => list.includes(name));
-  return { date: find("date","transactiondate"), description: find("description","details","transactiondescription","payee"),
+  return { balance:find("balance","runningbalance"), date: find("date","transactiondate"), description: find("description","details","transactiondescription","payee"),
     amount: find("amount","value","signedamount"), paidIn: find("paidin","moneyin","credit","income","in"),
     paidOut: find("paidout","moneyout","debit","expenses","expense","out"), reference: find("reference","paymentreference") };
 }
-export function parseStatement(text, incomingOnly = true) {
+export function parseStatement(text, incomingOnly = false, summary = {}) {
   const rows = cells(text.replace(/^\uFEFF/,""));
   let h;
   const start = rows.findIndex(row => {
@@ -86,6 +87,20 @@ export function parseStatement(text, incomingOnly = true) {
     return { date, signed, description };
   });
   if (!result.length || result.length > 5000) throw Error("Select between 1 and 5,000 transactions.");
+  if (h.balance>=0 && !incomingOnly) {
+    const balances=rows.slice(start+1).map(row=>row[h.balance] ? pence(row[h.balance]) : NaN);
+    const ordered=result.every((r,i)=>!i || result[i-1].date<=r.date);
+    const reversed=result.every((r,i)=>!i || result[i-1].date>=r.date);
+    if (balances.every(Number.isSafeInteger)) {
+      if (ordered && result.every((r,i)=>!i || balances[i-1]+r.signed===balances[i])) {
+        summary.opening=balances[0]-result[0].signed;
+        summary.closing=balances.at(-1);
+      } else if (reversed && result.every((r,i)=>i===result.length-1 || balances[i+1]+r.signed===balances[i])) {
+        summary.opening=balances.at(-1)-result.at(-1).signed;
+        summary.closing=balances[0];
+      } else summary.inconsistent=true;
+    }
+  }
   return incomingOnly ? result.filter(row => row.signed > 0) : result;
 }
 

@@ -45,6 +45,33 @@ async function store(data, bucket) {
 }
 async function billAction(db,body,uid,bucket=storage()) {
   const {action, id, version, date, amount} = body;
+  if (action==="addReceipt" || action==="getReceipt") {
+    requireValue(typeof id==="string" && /^(?:[a-f0-9]{64}|[a-f0-9-]{36})$/.test(id));
+    const target=db.collection("websiteStudioPrivate").doc("cashbook").collection("entries").doc(id);
+    const entry=(await target.get()).data();
+    requireValue(entry && ["expense","disallowed"].includes(entry.kind),"Expense unavailable.",404);
+    if (action==="getReceipt") {
+      requireValue(entry.receipt,"Receipt unavailable.",404);
+      const [bytes]=await bucket.file(entry.receipt.name).download();
+      return {data:bytes.toString("base64"),ext:entry.receipt.ext};
+    }
+    const checkExpense=row=>requireValue(row && !row.voidedAt && !row.receipt,
+      "This expense changed. Refresh Finance.",409);
+    checkExpense(entry);
+    requireValue(!!body.file);
+    const receipt=await store(body.file,bucket);
+    try {
+      return await db.runTransaction(async tx=>{
+        const row=(await tx.get(target)).data();
+        checkExpense(row);
+        tx.set(target,{...row,receipt:{...receipt,createdBy:uid,createdAt:Date.now()}});
+        return {ext:receipt.ext};
+      });
+    } catch(error) {
+      if (error.status===409) await bucket.file(receipt.name).delete().catch(()=>{});
+      throw error;
+    }
+  }
   if (action==="scan") {
     const input = document(body.file);
     try { return await require("./bill-text").extract(input); }

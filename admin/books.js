@@ -1,6 +1,8 @@
-import { setupBills, balance, payable, matchBill } from "./bills.js?v=2";
+import { setupReview } from "./statement-review.js?v=1";
+import { needsReceipt } from "./bank-review.js?v=1";
+import { bytes, setupBills, balance, payable, matchBill } from "./bills.js?v=3";
 import { confirmAction } from "./confirmation.js?v=1";
-import { taxYear, totals, parseStatement, identify, suggestion, asCSV } from "./book-data.js?v=2";
+import { taxYear, totals, parseStatement, identify, suggestion, asCSV } from "./book-data.js?v=3";
 
 const $ = id => document.getElementById(id);
 const gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
@@ -38,10 +40,11 @@ export function setupBooks({ request, run, say, composing, paid }) {
   const year = $("book-year"), month = $("book-month"), filter = $("book-kind"), search = $("book-search");
   const editor = $("book-editor"), form = $("entry-form"), f = form.elements;
   const upload = $("book-upload"), input = $("book-file");
-  let book, period, types, editing, report, candidates = [], limit = 25, reviewLimit = 10, serial = 0;
+  let book, period, types, editing, report, receiptEntry, limit = 25, serial = 0;
 
   const bills = setupBills({request,run,say,book:()=>book,update:updateBill,pay:b=>edit(null,b),
     money,day,node,line,button,options,saveFile});
+  const review=setupReview({book:()=>book,edit,api,run,paid,composing,populate,line,button,day,node,options,money,download});
   function updateBill(bill) {
     book.bills = [bill,...book.bills.filter(b=>b.id!==bill.id)];
     populate(book);
@@ -51,6 +54,7 @@ export function setupBooks({ request, run, say, composing, paid }) {
     editing = null;
     form.reset();
     f.invoice.replaceChildren();
+    f.existing.replaceChildren();
     f.bill.replaceChildren();
     $("entry-hint").textContent = $("entry-bank").textContent = "";
   }
@@ -58,16 +62,13 @@ export function setupBooks({ request, run, say, composing, paid }) {
     serial++;
     upload.close();
     input.value = "";
-    candidates = [];
-    reviewLimit = 10;
-    $("pdf-summary").hidden = true;
-    $("pdf-summary").textContent = $("upload-progress").textContent = $("statement-month").value = "";
-    $("book-review").hidden = true;
-    $("book-preview").replaceChildren();
-    $("book-progress").textContent = "";
+    review.clear();
+    $("upload-progress").textContent=$("statement-month").value=$("upload-error").textContent="";
   }
   function reset() {
     bills.reset();
+    closeReceipt();
+    $("missing-count").textContent="";
     $("export-panel").close();
     $("export-period").textContent = "";
     clearImport();
@@ -89,9 +90,9 @@ export function setupBooks({ request, run, say, composing, paid }) {
     const previous = year.value, previousMonth = month.value;
     options(year, [...years].sort((a,b)=>b-a).map(v => [v, yearLabel(v)]));
     if (years.has(Number(previous))) year.value = previous;
-    options(filter, [["","All entries"],["invoice","Invoice receipts"], ...types, ["void","Voided"]]);
+    options(filter, [["","All entries"],["invoice","Invoice receipts"], ...types, ["missing","Missing receipts"], ["void","Voided"]]);
     months(previousMonth);
-    renderPreview();
+    review.render();
   }
   function months(previous = "") {
     const y = Number(year.value);
@@ -108,7 +109,8 @@ export function setupBooks({ request, run, say, composing, paid }) {
   }
   function reserve() {
     const input = $("reserve-rate");
-    const value = Math.max(0, totals(period).profit);
+    const {profit,disallowed}=totals(period);
+    const value = Math.max(0, profit+disallowed);
     $("reserve-total").textContent = input.validity.valid ? money(Math.round(value * Number(input.value) / 100)) : "Check percentage";
   }
   $("reserve-rate").oninput = reserve;
@@ -136,11 +138,14 @@ export function setupBooks({ request, run, say, composing, paid }) {
   }
   function filtered() {
     const q = search.value.trim().toLowerCase();
-    return period.filter(r => (filter.value === "void" ? !!r.voidedAt : !r.voidedAt && (!filter.value || filter.value === r.kind))
+    return period.filter(r => (filter.value === "missing" ? needsReceipt(r,book.bills) : filter.value === "void" ? !!r.voidedAt : !r.voidedAt && (!filter.value || filter.value === r.kind))
       && [r.category,r.description,kindName(r)].some(value => value.toLowerCase().includes(q)));
   }
   function renderEntries() {
     const rows = filtered();
+    const count=period.filter(r=>needsReceipt(r,book.bills)).length;
+    $("missing-count").hidden=!count && filter.value!=="missing";
+    $("missing-count").textContent=filter.value==="missing"?"Show all entries":count+" missing receipt"+(count===1?"":"s");
     const list = $("book-lines");
     list.replaceChildren();
     for (const r of rows.slice(0,limit)) {
@@ -148,11 +153,58 @@ export function setupBooks({ request, run, say, composing, paid }) {
       const row = line(r.description, [day(r.date),kindName(r),r.category,r.bankKey && "Bank import",r.voidedAt && "Voided"]
         .filter(Boolean).join(" · "), money(sign*r.amount));
       row.classList.toggle("positive", sign > 0 && !r.voidedAt);
-      if (!r.voidedAt && r.kind !== "invoice") row.append(button("Void", () => voidEntry(r)));
+      if (!r.voidedAt && r.kind !== "invoice") {
+        const actions=node("div","");
+        actions.className="cash-actions";
+        if (r.receipt) actions.append(button("Receipt",()=>getReceipt(r)));
+        else if (book.bankReview && needsReceipt(r,book.bills)) actions.append(button("Add receipt",()=>attach(r)));
+        actions.append(button("Void",()=>voidEntry(r)));
+        row.append(actions);
+      }
       list.append(row);
     }
     if (!rows.length) list.append(node("p",period.length ? "No matching entries." : "No entries in this period."));
     $("book-more").hidden = limit >= rows.length;
+  }
+  $("missing-count").onclick=()=>{
+    search.value="";
+    filter.value=filter.value==="missing"?"":"missing";
+    filter.onchange();
+  };
+  function closeReceipt() {
+    $("receipt-panel").close();
+    $("receipt-info").replaceChildren();
+    $("receipt-file").value="";
+    $("receipt-save").disabled=true;
+    receiptEntry=null;
+  }
+  function attach(r) {
+    receiptEntry=r;
+    $("receipt-info").replaceChildren(line(r.description,day(r.date),money(r.amount)));
+    $("receipt-panel").showModal();
+  }
+  $("receipt-file").onchange=()=>{ $("receipt-save").disabled=!$("receipt-file").files.length; };
+  $("receipt-close").onclick=closeReceipt;
+  $("receipt-panel").oncancel=closeReceipt;
+  $("receipt-save").onclick=()=>{
+    const file=$("receipt-file").files[0], row=receiptEntry;
+    if (!file || !row) return;
+    closeReceipt();
+    run(async()=>{
+      if (!file.size || file.size>6*1024*1024) throw Error("Choose a file up to 6 MB.");
+      const data=await bytes(file);
+      if(!book?.entries.includes(row)) return;
+      const result=await request("addReceipt",{id:row.id,file:data},"studioBills");
+      row.receipt=result.ext;
+      renderEntries();
+    },"Receipt saved.");
+  };
+  async function receiptData(id) {
+    const result=await request("getReceipt",{id},"studioBills");
+    return Uint8Array.from(atob(result.data),c=>c.charCodeAt(0));
+  }
+  function getReceipt(row) {
+    run(async()=>saveFile("Receipt-"+row.date+"-"+row.id.slice(0,8)+"."+row.receipt,new Blob([await receiptData(row.id)])));
   }
   year.onchange = () => months();
   month.onchange = render;
@@ -182,7 +234,7 @@ export function setupBooks({ request, run, say, composing, paid }) {
     const filename = "Wear-Glasgow-" + y + "-" + (y+1);
     $("export-panel").close();
     run(async () => {
-      const {buildReports} = await import("./book-reports.js?v=3");
+      const {buildReports} = await import("./book-reports.js?v=4");
       const {archive,workbook} = await import("./book-files.js?v=2");
       const snapshot = await api("books");
       const invoices = [];
@@ -202,7 +254,7 @@ export function setupBooks({ request, run, say, composing, paid }) {
         if (format==="zip" && $("export-originals").checked) {
           for (const [i,doc] of originals.entries()) {
             say("Downloading supplier document "+(i+1)+" of "+originals.length+"…");
-            documents[doc.path]=await bills.original(doc.id,doc.creditId);
+            documents[doc.path]=doc.entryId?await receiptData(doc.entryId):await bills.original(doc.id,doc.creditId);
           }
         }
         const data = format === "zip" ? archive(tables,documents) : workbook(tables);
@@ -221,7 +273,7 @@ export function setupBooks({ request, run, say, composing, paid }) {
       Object.assign(row,entry);
       if (bill) return updateBill(bill);
       render();
-      renderPreview();
+      review.render();
     },"Entry voided.");
   }
   function invoiceChoices(bank) {
@@ -231,13 +283,13 @@ export function setupBooks({ request, run, say, composing, paid }) {
     return book.entries.some(r => !r.voidedAt && r.date === bank.date &&
       (r.debit === "Cash & bank" ? r.amount : -r.amount) === bank.signed);
   }
-  function edit(bank,preferred) {
+  function edit(bank,preferred,insight) {
     const choicesDue = payable(book.bills,bank);
     const selected = preferred || (bank && matchBill(book.bills,bank));
     closeEntry();
     const available = bank ? invoiceChoices(bank) : [];
     const suggested = bank && suggestion(bank,available);
-    editing = { bank, id: bank?.key || crypto.randomUUID() };
+    editing = { bank, insight, id: bank?.key || crypto.randomUUID() };
     $("entry-heading").textContent = bank ? "Review transaction" : preferred ? "Record payment" : "New entry";
     $("entry-bank").hidden = !bank;
     $("entry-bank").textContent = bank?.description || "";
@@ -246,6 +298,10 @@ export function setupBooks({ request, run, say, composing, paid }) {
     f.amount.value = bank ? (Math.abs(bank.signed)/100).toFixed(2) : "";
     f.date.readOnly = f.amount.readOnly = !!bank;
     const choices = bank ? types.filter(([k])=>book.types[k].sign === Math.sign(bank.signed)) : [...types];
+    const manual=book.bankReview && insight?.manual || [];
+    if (manual.length) choices.unshift(["existing","Link existing payment"]);
+    options(f.existing,[["","Choose payment"],...manual.map(e=>[e.id,e.description+" · "+e.category])]);
+    if (manual.length===1) f.existing.value=manual[0].id;
     if (available.length) choices.unshift(["invoice","Invoice payment"]);
     if (choicesDue.length) choices.unshift(["bill","Supplier bill payment"]);
     options(f.bill,[["","Choose bill"],...choicesDue.map(b=>[b.id,b.supplier+" · "+b.reference+" · "+money(balance(b))])]);
@@ -257,6 +313,8 @@ export function setupBooks({ request, run, say, composing, paid }) {
       if (!bank) f.amount.value=(balance(selected)/100).toFixed(2);
     }
     if (suggested) f.kind.value = "invoice";
+    if (insight?.category) f.kind.value="expense";
+    if (manual.length) f.kind.value="existing";
     options(f.invoice, [["","Choose invoice"],...available.map(inv =>
       [inv.id, inv.number+" · "+inv.client+" · "+money(inv.balance)])]);
     if (suggested) f.invoice.value = suggested.id;
@@ -270,15 +328,21 @@ export function setupBooks({ request, run, say, composing, paid }) {
     const b=kind==="bill" && book.bills.find(b=>b.id===f.bill.value);
     f.amount.max=b?(balance(b)/100).toFixed(2):"99999999.99";
     f.date.min=b?b.issued:"1900-01-01";
+    $("entry-existing").hidden=f.existing.disabled=kind!=="existing";
     $("entry-invoice").hidden = f.invoice.disabled = kind !== "invoice";
     $("entry-category").hidden = f.category.disabled = !type;
     $("entry-desc").hidden = f.description.disabled = !type;
     const categories = type?.categories || [];
     options(f.category, [...(categories.length > 1 ? [["","Choose category"]] : []),...categories.map(c=>[c,c])]);
     const bank = editing.bank;
+    const learned=kind==="expense" && editing.insight?.category;
+    if (learned && categories.includes(learned)) f.category.value=learned;
     const duplicate = bank && (bank.repeated || isDuplicate(bank));
     $("entry-hint").classList.toggle("warning", !!duplicate);
-    $("entry-hint").textContent = duplicate ? "Possible duplicate. Skip this row if already recorded." :
+    $("entry-hint").textContent = kind==="existing" ? "Link this statement row without posting the payment twice." :
+      duplicate ? "Possible duplicate. Skip this row if already recorded." :
+      learned ? "Suggested from previous payments. Check the category before saving." :
+      kind==="disallowed" ? "Reduces cash profit and stays out of tax deductions." :
       kind === "bill" ? "Record a payment you’ve already made. This adds the expense once." :
       kind === "invoice" ? "This updates the invoice balance and records the payment once." :
       kind === "income" ? "For sales outside invoicing. Use Invoices to record an invoice payment." :
@@ -293,6 +357,19 @@ export function setupBooks({ request, run, say, composing, paid }) {
     const draft = editing;
     const { bank, id } = draft;
     const kind = f.kind.value, amount = Math.round(f.amount.valueAsNumber*100), date = f.date.value;
+    if (kind==="existing") {
+      const existing=draft.insight.manual.find(e=>e.id===f.existing.value);
+      if (!existing || !await confirmAction({title:"Link this payment?",action:"Link payment",
+        summary:{label:existing.description,detail:day(date),value:money(amount)},
+        message:"The existing cashbook entry will be matched to this statement row. Its amount will stay unchanged."}) || editing!==draft) return;
+      closeEntry();
+      return run(async()=>{
+        if (existing.kind==="invoice" && composing(existing.id.split("/")[0])) throw Error("Close the invoice email first.");
+        const result=await api("linkBank",{bankKey:id,entryId:existing.id,date,signed:bank.signed});
+        if (result.invoice) paid(result.invoice);
+        populate(await api("books"));
+      },"Payment linked.");
+    }
     const entry = { id, kind, amount, date };
     if (bank) entry.bankKey = bank.key;
     const invoice = kind === "invoice" && book.open.find(inv=>inv.id === f.invoice.value);
@@ -327,7 +404,6 @@ export function setupBooks({ request, run, say, composing, paid }) {
       } else book.entries.push(result.entry);
       if (bank) {
         if (!book.imported.includes(bank.key)) book.imported.push(bank.key);
-        candidates = candidates.filter(r=>r.key !== bank.key);
       }
       if (result.bill) updateBill(result.bill);
       else populate(book);
@@ -338,41 +414,18 @@ export function setupBooks({ request, run, say, composing, paid }) {
     },bill ? "Payment recorded for "+bill.reference+"." : invoice ? "Payment matched to "+invoice.number+"." : "Business entry recorded.");
   };
 
-  function renderPreview() {
-    if ($("book-review").hidden) return;
-    const imported = new Set(book.imported);
-    candidates = candidates.filter(row => !imported.has(row.key));
-    $("book-progress").textContent = candidates.length ?
-      candidates.length+" to review. Skip personal or previously recorded items. Skipped rows stay off the books." :
-      "Nothing left to review. Previously imported transactions are excluded.";
-    const list = $("book-preview");
-    list.replaceChildren();
-    for (const bank of candidates.slice(0,reviewLimit)) {
-      const match = suggestion(bank,book.open) || matchBill(book.bills,bank);
-      const flag = isDuplicate(bank) || bank.repeated ? "Possible duplicate" : match ? "Suggested · "+(match.number || match.reference) : "Unmatched";
-      const row = line(bank.description,day(bank.date)+(bank.page?" · Page "+bank.page:"")+" · "+flag,money(bank.signed));
-      row.classList.toggle("positive",bank.signed>0);
-      row.append(button("Skip",()=>{
-        candidates = candidates.filter(r => r !== bank);
-        renderPreview();
-      }),button("Review",()=>edit(bank)));
-      list.append(row);
-    }
-    $("review-more").hidden = reviewLimit >= candidates.length;
-  }
-  $("review-more").onclick = () => { reviewLimit += 10; renderPreview(); };
   $("book-clear").onclick = clearImport;
   $("bank-incoming").onchange = () => {
     serial++;
     input.value = "";
     $("upload-error").textContent = $("upload-progress").textContent = "";
     $("bank-scope").textContent = $("bank-incoming").checked
-      ? "Outgoing transactions are excluded. Skip personal payments in. Untick to review expenses too."
-      : "All transactions, including personal spending, will appear on this device. Skip private rows.";
+      ? "Only payments in will appear. Full reconciliation needs both directions."
+      : "Review money in and out. You choose what to record.";
   };
   $("bank-import").onclick = () => {
     say("");
-    $("bank-incoming").checked = true;
+    $("bank-incoming").checked = false;
     $("bank-incoming").onchange();
     $("upload-error").textContent = "";
     input.value = "";
@@ -401,39 +454,31 @@ export function setupBooks({ request, run, say, composing, paid }) {
       $("upload-progress").textContent="Reading on this device…";
       const bytes = await file.arrayBuffer();
       if (ticket!==serial) return;
+      const summary={incomingOnly};
       let rows;
       if (pdf) {
         const end=$("statement-month").value;
         if (!$("statement-end").hidden && !/^\d{4}-(0[1-9]|1[012])$/.test(end)) throw Error("Choose the statement end month first.");
-        const {readPDF}=await import("./statement-pdf.js?v=1");
+        const {readPDF}=await import("./statement-pdf.js?v=2");
         if (ticket!==serial) return;
         rows=await readPDF(bytes,end,(page,count)=>{
           if (ticket!==serial) return false;
           $("upload-progress").textContent="Reading page "+page+" of "+count+" on this device…";
           return true;
-        });
+        },summary);
         if (incomingOnly) rows=rows.filter(r=>r.signed>0);
       } else {
         let text;
         try { text = new TextDecoder("utf-8",{fatal:true}).decode(bytes); }
         catch { text = new TextDecoder("windows-1252").decode(bytes); }
-        rows=parseStatement(text, incomingOnly);
+        rows=parseStatement(text, incomingOnly, summary);
       }
       const incoming = await identify(rows);
       if (ticket !== serial) return;
       if (!incoming.length) throw Error("No incoming payments found. Untick Incoming payments only to review expenses.");
       if (incoming.some(row => row.date > book.today)) throw Error("Remove future transactions before importing.");
       clearImport();
-      if (pdf) {
-        const sum=sign=>money(rows.reduce((n,r)=>n+Math.max(0,r.signed*sign),0));
-        $("pdf-summary").hidden=false;
-        $("pdf-summary").textContent="PDF · "+rows.length+" read · "+sum(1)+" in"+(incomingOnly?" · Incoming only":" · "+sum(-1)+" out")+
-          ". Check the dates, amounts and any missing rows against the original before confirming. These totals include previously imported rows.";
-      }
-      candidates = incoming;
-      $("book-review").hidden = false;
-      renderPreview();
-      $("book-review").scrollIntoView({block:"start"});
+      review.start(incoming,summary);
     } catch (error) {
       if (ticket === serial) {
         $("upload-progress").textContent="";

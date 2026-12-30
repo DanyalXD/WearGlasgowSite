@@ -12,6 +12,7 @@ const types = {
   expense: { label: "Expense", sign: -1, categories: costs },
   refund: { label: "Customer refund", sign: -1, categories: ["Sales returns"] },
   rebate: { label: "Supplier refund", sign: 1, categories: costs },
+  disallowed: { label: "Non-deductible cost", sign: -1, categories: ["Non-deductible costs"] },
   drawings: { label: "Owner’s drawings", sign: -1, categories: ["Drawings"] },
   capital: { label: "Owner’s contribution", sign: 1, categories: ["Capital introduced"] },
   transferIn: { label: "Transfer in", sign: 1, categories: ["Transfer clearing"] },
@@ -25,7 +26,7 @@ const collection = db => db.collection("websiteStudioPrivate").doc("cashbook").c
 function posting(row) {
   const { id, date, kind, category, amount, description, voidedAt, bankKey } = row;
   const incoming = kind === "invoice" || types[kind].sign === 1;
-  return { id, billId:row.billId, date, kind, category, amount, description, voidedAt, bankKey,
+  return { id, receipt:row.receipt?.ext, billId:row.billId, date, kind, category, amount, description, voidedAt, bankKey,
     debit: incoming ? "Cash & bank" : category, credit: incoming ? category : "Cash & bank" };
 }
 
@@ -39,7 +40,8 @@ async function readBooks(db) {
   const entries = [], open = [], imported = [];
   for (const doc of ledger.docs) {
     const row = doc.data();
-    if (row.bankKey) imported.push(row.bankKey);
+    if (row.bankKey && row.id===row.bankKey) imported.push(row.bankKey);
+    if (row.kind==="link") continue;
     // Matched receipts are represented by the invoice payment, never by a second sale.
     if (row.kind !== "invoice") entries.push(posting(row));
   }
@@ -52,11 +54,11 @@ async function readBooks(db) {
         voidedAt: p.voidedAt }));
     }
   }
-  return { bills:purchases.docs.map(d=>d.data()), types, entries, open, imported, today: londonDay.format(new Date()) };
+  return { bankReview:true, bills:purchases.docs.map(d=>d.data()), types, entries, open, imported, today: londonDay.format(new Date()) };
 }
 
 async function writeBook(db, body, uid) {
-  const { id, date, amount, kind, bankKey, category } = body;
+  const { id } = body;
   const now = Date.now();
   requireValue(matches(uuid, id) || matches(fingerprint, id));
   const ref = collection(db).doc(id);
@@ -72,6 +74,12 @@ async function writeBook(db, body, uid) {
     });
   }
   requireValue(body.action === "addBook");
+  return db.runTransaction(tx=>stageEntry(db,tx,body,uid,now));
+}
+
+async function stageEntry(db,tx,body,uid,now) {
+  const { id, date, amount, kind, bankKey, category } = body;
+  const ref = collection(db).doc(id);
   requireValue(bankKey === undefined ? matches(uuid, id) : matches(fingerprint, bankKey) && id === bankKey);
   requireValue(validDate(date) && date >= "1900-01-01" && date <= londonDay.format(now), "Check the payment date.");
   requireValue(Number.isSafeInteger(amount) && amount > 0 && amount < 10000000000, "Check the amount.");
@@ -88,22 +96,73 @@ async function writeBook(db, body, uid) {
     record.description = body.description.trim();
     record.category = category;
   }
-  return db.runTransaction(async tx => {
-    requireValue(!(await tx.get(ref)).exists, "Already recorded. Refresh Finance before continuing.", 409);
-    if (kind === "invoice") {
-      const invoiceRef = db.collection("websiteInvoices").doc(body.invoiceId);
-      const invoice = (await tx.get(invoiceRef)).data();
-      requireValue(invoice && invoice.version === body.version, "Invoice changed. Refresh Finance.", 409);
-      const updated = applyPayment(invoice, { action: "recordPayment", amount, date, method: "Bank transfer" }, uid, now);
-      const payment = updated.payments.at(-1);
-      payment.bankKey = bankKey;
-      tx.set(invoiceRef, updated);
-      tx.set(ref, { ...record, invoiceId: invoice.id, paymentId: payment.id });
-      return { invoice: updated };
+  requireValue(!(await tx.get(ref)).exists, "Already recorded. Refresh Finance before continuing.", 409);
+  if (kind === "invoice") {
+    const invoiceRef = db.collection("websiteInvoices").doc(body.invoiceId);
+    const invoice = (await tx.get(invoiceRef)).data();
+    requireValue(invoice && invoice.version === body.version, "Invoice changed. Refresh Finance.", 409);
+    const updated = applyPayment(invoice, { action: "recordPayment", amount, date, method: "Bank transfer" }, uid, now);
+    const payment = updated.payments.at(-1);
+    payment.bankKey = bankKey;
+    tx.set(invoiceRef, updated);
+    tx.set(ref, { ...record, invoiceId: invoice.id, paymentId: payment.id });
+    return { invoice: updated };
+  }
+  const bill = body.billId ? await applyBillPayment(db,tx,record,body) : null;
+  tx.set(ref, record);
+  return { entry: posting(record), bill };
+}
+// Defer writes until the last read (a Firestore transaction requirement).
+// A batch may settle each document once. A stale match rejects the whole batch.
+async function approveBank(db,{entries},uid) {
+  requireValue(Array.isArray(entries) && entries.length>0 && entries.length<=25);
+  const keys=new Set(), targets=new Set(), now=Date.now();
+  for (const row of entries) {
+    requireValue(row && matches(fingerprint,row.id) && row.id===row.bankKey && !keys.has(row.id));
+    keys.add(row.id);
+    const target=row.kind==="invoice"?row.invoiceId:row.billId;
+    requireValue(row.kind==="invoice" || row.kind==="expense" && !!target);
+    requireValue(typeof target==="string" && !targets.has(target),"Review multiple payments to one document individually.");
+    targets.add(target);
+  }
+  return db.runTransaction(async tx=>{
+    const writes=[];
+    const stage={get:ref=>tx.get(ref),set:(ref,data)=>writes.push([ref,data])};
+    const invoices=[];
+    for (const row of entries) {
+      const result=await stageEntry(db,stage,row,uid,now);
+      if (result.invoice) invoices.push(result.invoice);
     }
-    const bill = body.billId ? await applyBillPayment(db,tx,record,body) : null;
-    tx.set(ref, record);
-    return { entry: posting(record), bill };
+    for (const [ref,data] of writes) tx.set(ref,data);
+    return {invoices,count:entries.length};
   });
 }
-module.exports = { readBooks, writeBook };
+
+// Associate a bank row with an existing manual posting without adding cash.
+async function linkBank(db,{bankKey,entryId,date,signed},uid) {
+  requireValue(matches(fingerprint,bankKey) && typeof entryId==="string" && Number.isSafeInteger(signed) && signed);
+  const [id,part,...rest]=entryId.split("/");
+  requireValue(matches(uuid,id) && !rest.length && (part===undefined || /^[1-9]\d{0,9}$/.test(part)));
+  const marker=collection(db).doc(bankKey);
+  const ref=part?db.collection("websiteInvoices").doc(id):collection(db).doc(id);
+  const now=Date.now(), conflict="Payment changed or already linked. Refresh Finance.";
+  return db.runTransaction(async tx=>{
+    requireValue(!(await tx.get(marker)).exists,conflict,409);
+    const row=(await tx.get(ref)).data();
+    const payment=part?row?.payments?.find(p=>p.id===Number(part)):row;
+    requireValue(payment && !payment.voidedAt && !payment.bankKey && date===payment.date &&
+      (part?row.status==="sent":!!types[row.kind]) &&
+      payment.amount*(part?1:types[row.kind].sign)===signed,conflict,409);
+    if (part) {
+      const payments=row.payments.map(p=>p===payment?{...p,bankKey}:p);
+      const invoice={...row,payments,version:row.version+1,updatedAt:now,updatedBy:uid};
+      tx.set(ref,invoice);
+      tx.set(marker,{kind:"link",id:bankKey,bankKey,entryId,createdAt:now,createdBy:uid});
+      return {invoice};
+    }
+    tx.set(ref,{...row,bankKey});
+    tx.set(marker,{kind:"link",id:bankKey,bankKey,entryId,createdAt:now,createdBy:uid});
+    return {linked:true};
+  });
+}
+module.exports = { readBooks, writeBook, approveBank, linkBank };

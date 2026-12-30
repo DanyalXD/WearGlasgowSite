@@ -5,7 +5,7 @@ export const balance = b => b.cancelledAt ? 0 : b.total - b.credited - b.paid;
 const key = s => s.normalize("NFKC").trim().toLowerCase().replace(/\s+/g," ");
 const sum = (rows, read) => rows.reduce((n,r)=>n+read(r),0);
 const decimal = n => (n/100).toFixed(2);
-const bytes = file => new Promise((resolve,reject)=>{
+export const bytes = file => new Promise((resolve,reject)=>{
   const reader = new FileReader();
   reader.onload = () => resolve(reader.result.split(",")[1]);
   reader.onerror = () => reject(Error("Could not open the file."));
