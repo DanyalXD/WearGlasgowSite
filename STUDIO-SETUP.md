@@ -109,3 +109,56 @@ names, dates and decisions for counts, activity and upcoming bookings.
 Open https://wearglasgow.co.uk/admin/ in a regular browser window. In **Settings**, choose **Install app** when offered. On Android, Chrome also offers **Add to Home screen → Install** in its menu. On iPhone or iPad, use Safari’s **Share → Add to Home Screen**. Launch the installed app and sign in with an approved account if prompted.
 
 The manifest and service worker are scoped to `/admin/`. The app needs internet access. The worker provides a static retry screen for failed page loads and does not store customer records, invoices, tokens or PDFs. No Firebase deployment is required to update the app shell.
+
+## Finance for a non-VAT-registered sole trader
+
+The private studioInvoices function reads invoice payments and stores confirmed
+cashbook entries under websiteStudioPrivate/cashbook/entries. Both verified
+studio admins share the business ledger. No new client Firestore access or
+database seed is needed. Finance uses the GBP amount actually received or
+paid, with no VAT split. The existing optional VAT setting in the invoice
+editor remains available. A draft or an unpaid invoice does not create income.
+
+- Enter expenses, non-invoiced income, refunds, contributions, drawings and
+  transfers under **Finance → Add entry**. Use **Record payment** on the invoice
+  for a manual invoice receipt. Record only the business portion of a mixed
+  cost. Owner funding, drawings and transfers stay outside profit.
+- A paid invoice appears automatically. Use the invoice's payment history to
+  void a mistaken payment. For another entry, choose **Void**, then record the
+  replacement. A void preserves the original and removes it from totals.
+- Export a Nationwide transaction CSV or save a spreadsheet as CSV. Use Date,
+  Description and either a signed Amount or separate Paid in and Paid out.
+  Use DD/MM/YYYY or YYYY-MM-DD dates. Supports up to 5,000 rows and 2 MB.
+  **Incoming payments only** resets to on each time. For more privacy, filter
+  the source export too. Personal credits may still appear. Skip private rows.
+- The browser parses the file in memory. Leaving Finance clears the preview.
+  Only a confirmed row sends business data and a duplicate detection key.
+  Check the description before saving. Imported invoice matches use the
+  invoice details instead of storing the bank description.
+- Check suggestions against the invoice and payment history. Skip a payment
+  already recorded manually. Duplicate detection uses date, signed amount,
+  normalised description and occurrence within the file. Changing the export
+  or overlapping identical transactions may require manual review. A voided
+  import key is retained. Enter its correction manually.
+- **Export full tax year** re-reads all invoice pages and ignores month, search
+  and status filters. The Excel workbook and ZIP contain business and customer
+  data. Protect downloaded files. Cash and bank are pooled. The trial balance
+  covers movements in the selected period and does not include opening balances.
+  The current year runs through today. Keep source records and receipts separately.
+- **MTD cumulative** includes only completed standard periods beginning on
+  6 April. Each row is cumulative, so do not sum them. This version does not
+  cover calendar update periods, property, other income sources or tax adjustments.
+  Review category suggestions, capital items and the business share of costs.
+  The reserve percentage is a personal planning choice.
+- This app does not submit returns or quarterly updates. Use compatible software
+  that supports importing these records and check its column mapping. Preserve
+  digital links by importing the data instead of retyping figures. Confirm any
+  corrections to previously submitted periods in the filing software.
+
+[HMRC digital record keeping](https://www.gov.uk/guidance/use-making-tax-digital-for-income-tax/create-digital-records)
+· [Quarterly updates](https://www.gov.uk/guidance/use-making-tax-digital-for-income-tax/send-quarterly-updates)
+· [Income and expense categories](https://www.gov.uk/government/publications/update-notice-for-making-tax-digital-for-income-tax/making-tax-digital-for-income-tax-update-notice)
+· [Choosing software](https://www.gov.uk/guidance/choose-the-right-software-for-making-tax-digital-for-income-tax)
+
+The browser export loads a local copy of fflate 0.8.4 from the version in
+functions/package-lock.json, with the MIT licence in admin/vendor.
